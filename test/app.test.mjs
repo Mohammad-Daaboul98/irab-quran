@@ -100,3 +100,12 @@ test('امتحان الإعراب: «لا أعرف الباقي» يصحّح ا�
   a.btn('اسم').click(); await a.until(() => a.btn('مبتدأ')); a.btn('مبتدأ').click(); await wait(10); a.$('[data-slot=type] button').click(); await a.until(() => a.btn('فعل')); a.btn('فعل').click(); await a.until(() => a.btn('ماضٍ')); assert.equal(a.$('[data-slot=role]'), null)
   a.btn('لا أعرف الباقي، صحّح').click(); await a.until(() => a.$('.fixes')); assert.match(a.$('.fixes').textContent, /لم تجب/); assert.deepEqual(a.errors, []); a.close()
 })
+test('التفسير: يفتح تحت الآية ويُغلق، بنص المصدر كاملًا لكل آيات القرآن، ومدى الآيات المفسّرة معًا', async () => {
+  const { gunzipSync } = await import('node:zlib'), { TAFSIR, IRAB } = await import('./app.mjs')
+  const all = TAFSIR.map(x => JSON.parse(gunzipSync(Buffer.from(x, 'base64')))); let n = 0
+  all.forEach((S, s) => { let next = 1; for (const [a, b, t] of S) { assert.equal(a, next, `${s + 1}:${a}`); assert.ok(b >= a && t.trim()); next = b + 1; n += b - a + 1 } assert.equal(next - 1, JSON.parse(gunzipSync(Buffer.from(IRAB[s], 'base64'))).length) }); assert.equal(n, 6236)
+  const a = await boot(); await a.go('s-112', '#v4'); const b = () => a.btn('تفسير الآية', a.$('#v2')); b().click()
+  await a.until(() => a.$('#v2 .tafsir')); assert.equal(a.$('#v2 .tafsir').textContent, all[111][1][2]); assert.equal(b().getAttribute('aria-expanded'), 'true'); assert.match(a.$('#v2').textContent, /التفسير الميسر/); assert.equal(a.$$('.tafsir').length, 1)
+  b().click(); await a.until(() => !a.$('.tafsir'))
+  await a.go('s-93', '#v11'); a.btn('تفسير الآية', a.$('#v2')).click(); await a.until(() => /تفسير الآيات ١ إلى ٣ معًا/.test(a.$('#v2').textContent)); assert.deepEqual(a.errors, []); a.close()
+})

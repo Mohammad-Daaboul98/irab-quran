@@ -21,6 +21,7 @@ export function fakes(w, net, IRAB) {
   Object.defineProperty(w.navigator, 'onLine', { get: () => net.online })
   w.fetch = async u => {
     if (u === './irab.json') return { ok: true, json: async () => IRAB }
+    if (u === './tafsir.json') return { ok: true, json: async () => net.tafsir }
     if (u.includes('api.quran.com')) { if (!net.online) throw new TypeError('offline'); return Response.json(net.api ? net.api(u) : { audio_files: [], pagination: { next_page: null } }) }
     net.asked.push(u); if (!net.online) throw new TypeError('offline')
     return net.bad?.(u) ? new Response('', { status: 404 }) : new Response(new Uint8Array(1000))

@@ -45,10 +45,11 @@ button.w { font: inherit; line-height: 1.95 } button.w:active { background-color
 .medal { position: relative; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; flex: none; font-size: .95rem; font-weight: 600; isolation: isolate }
 .medal::before, .medal::after { content: ''; position: absolute; inset: .42rem; border: 1.5px solid var(--gold); border-radius: .3rem; z-index: -1 } .medal::after { transform: rotate(45deg) }
 .medal.done { color: var(--card) } .medal.done::before, .medal.done::after { background: var(--gold) }
-.verse { padding: 1rem 0 .7rem; border-bottom: 1px solid var(--border); content-visibility: auto; contain-intrinsic-size: auto 11rem } .verse:last-child { border: 0 }
+.verse { padding: 1rem 0 .7rem; border-bottom: 1px solid var(--border); content-visibility: auto; contain-intrinsic-size: auto 14rem } .verse:last-child { border: 0 }
 .verse.playing { background: linear-gradient(var(--gold), var(--gold)) 100% 1.2rem / 4px calc(100% - 2.4rem) no-repeat; margin-inline: -1rem; padding-inline: 1rem }
 .vw { transition: background-color .25s } .vw.say { background: var(--secondary) }
 .points li { position: relative; padding-inline-start: 1.4rem } .points li::before { content: ''; position: absolute; inset-inline-start: 0; top: .6em; width: .55rem; height: .55rem; border: 1.5px solid var(--gold); transform: rotate(45deg) }
+.tafsir { font-size: 1.12rem; line-height: 2; font-family: 'IBM Plex Sans Arabic', 'Amiri Quran', serif }
 /* القوائم والأزرار */
 .group-list > * + *, .group-list li + li { border-top: 1px solid var(--border) }
 .row { transition: background-color .15s } .row:active { background: var(--secondary) } @media (hover: hover) { .row:hover { background: color-mix(in srgb, var(--secondary) 55%, transparent) } }

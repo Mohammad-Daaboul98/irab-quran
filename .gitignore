@@ -4,5 +4,6 @@ dist-single
 .data
 # تنتج من yarn prepare:data
 public/irab.json
+public/tafsir.json
 public/logo.svg
 public/logo-*.png

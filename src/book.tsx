@@ -1,3 +1,4 @@
+import { TAFSIR } from './tafsir.tsx'
 import { useQuery } from '@tanstack/react-query'
 import { DatabaseBackup, FileUp, ClipboardPaste, Copy, NotebookPen, Plus, ShieldCheck, Type, UserRound, Volume2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -76,6 +77,7 @@ export function Settings() {
     <Group><Row icon={Volume2} title="القارئ" label="القارئ" value={reciter.name} onClick={pickReciter} /><VoiceRows /><Row title="نغمة الصح والخطأ" sub="نغمة قصيرة بعد كل جواب في التمارين" end={<Switch label="نغمة الصح والخطأ" checked={tones} onChange={setTones} />} />
       {kept.map(k => <Row key={`${k.r.id}:${k.s}`} className="flex-wrap" title={`${SURAS[k.s - 1]}، ${k.r.name}`} sub={`${k.n < COUNTS[k.s - 1] ? 'غير مكتملة، ' : 'محفوظة، '}${ar(k.mb.toFixed(1))} ميغابايت`} end={<Confirm label="احذف الصوت" sure="اضغط مرة ثانية للحذف" act={() => void dropSaved(k.r, k.s).then(() => qc.invalidateQueries({ queryKey: ['saved'] }))} />} />)}</Group>
     {!kept.length && <p className="mt-2 px-4 text-[.95rem] text-muted-foreground">{canSave() ? 'لتسمع سورة بلا إنترنت: افتحها من المصحف واضغط «احفظ صوت السورة».' : 'حفظ الصوت على الجهاز غير متاح في هذه النسخة، والاستماع يحتاج إلى إنترنت.'}</p>}
+    <p className="mt-2 px-4 text-[.95rem] text-muted-foreground">الكلمة وحدها وسماع إعرابها من تسجيل كلمات واحد، مهما كان القارئ الذي تختاره.</p>
     <Heading>بياناتك</Heading>
     <Group><Row icon={DatabaseBackup} title="احفظ نسخة" sub="ملاحظاتك وعلاماتك ونتائجك في ملف واحد" onClick={() => void backup()} /><Row icon={FileUp} title="استعد من ملف" onClick={() => file.current?.click()} /><Row icon={ClipboardPaste} title="استعد من نص منسوخ" onClick={() => ask('الصق النسخة هنا', '', t => void take(t))} />{durable && safe && <Row icon={ShieldCheck} title="تخزين دائم مفعّل" sub="المتصفح لن يمسح بياناتك ليوفر مساحة" />}</Group>
     <input ref={file} type="file" accept=".json,application/json" hidden onChange={async e => { const f = e.target.files?.[0]; if (f) await take(await f.text()); e.target.value = '' }} />
@@ -87,6 +89,7 @@ export function Settings() {
       <li>نص القرآن: مشروع تنزيل <Ext to="https://tanzil.net" /> عبر مشروع quran-text من Quran Academy، ومرجعه نص مجمع الملك فهد. لم يُغيَّر النص.</li>
       <li>الإعراب: Quranic Treebank من NoorBayan، وهو مبني على Quranic Arabic Corpus <Ext to="https://corpus.quran.com" />. المصدر يعطي رموزًا، والتطبيق يصوغها جملًا عربية بقواعد ثابتة.</li>
       <li>التلاوات وصوت الكلمات: من Quran Foundation <Ext to="https://quran.com" />، وتسجيلات الحصري وأيمن سويد من EveryAyah <Ext to="https://everyayah.com" /> عبر خوادمها. الحقوق للقراء الكرام وأصحاب التسجيلات، والتطبيق لا يعيد نشرها.</li>
+      <li>التفسير: {TAFSIR.name}، {TAFSIR.by}، من موسوعة القرآن الكريم <Ext to="https://quranenc.com" />، الإصدار {TAFSIR.version}. النص كما نشروه بلا أي تغيير.</li>
       <li>علامة الإعراب (الضمة، الواو، وغيرهما) يحسبها التطبيق من شكل الكلمة وحالتها في المصدر.</li>
       <li>حيث لا يذكر المصدر موقع الكلمة أو يناقض نفسه تجد تنبيهًا، ولا يكمله التطبيق من عنده. وثلاث كلمات صُحّحت يدويًا، ومكتوب عندها ذلك.</li>
       <li>الدروس والأمثلة العامة كُتبت لهذا التطبيق على القواعد المشهورة، ولم يراجعها مختص.</li>

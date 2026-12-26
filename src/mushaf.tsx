@@ -10,6 +10,7 @@ import { irabWord, morph, POS_AR, tint } from './irab.ts'
 import { lessonsFor } from './lessons.ts'
 import { erase, qc, setSetting, suraQuery, useSetting, useSura, useTable, write } from './query.ts'
 import { search } from './search.ts'
+import { TafsirFold } from './tafsir.tsx'
 import { cn, go, showSheet, toast, verses } from './ui.ts'
 
 export const SOURCE = 'Quranic Treebank'
@@ -91,7 +92,7 @@ const VerseCard = memo(function VerseCard({ words, s, v, marked, notes }: { word
       <Listen iconOnly look="plain" size="icon" label="اسمع" icon={Play} id={`s${s}:${v}`} act={() => playFrom(s, v)} />
       <Button look="plain" size="icon" icon={Bookmark} aria-label="علامة" aria-pressed={marked} className={marked ? 'text-gold! *:fill-current' : ''} onClick={() => void toggleMark(`${s}:${v}`, marked)} />
       <Button look="plain" size="icon" icon={StickyNote} aria-label={notes ? `ملاحظات (${ar(notes)})` : 'ملاحظة'} className={notes ? 'text-gold!' : ''} onClick={() => noteFor(`${s}:${v}`)} />
-      <Button size="sm" className="ms-1" onClick={() => void openVerse(s, v)}>إعراب الآية</Button></div></section>
+      <Button size="sm" className="ms-1" onClick={() => void openVerse(s, v)}>إعراب الآية</Button></div><TafsirFold s={s} v={v} /></section>
 })
 function SaveSura({ s }: { s: number }) {
   const { reciter } = useStore(player), [step, tick] = useState(''), off = useRef(false), saved = useQuery({ queryKey: ['saved', reciter.id, s], queryFn: () => isSaved(reciter, s) }).data

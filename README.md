@@ -12,7 +12,7 @@ React 19 وTypeScript وVite وTailwind CSS 4. المكونات في `src/compon
 
 ```bash
 yarn install
-yarn prepare:data   # مرة واحدة: ينزّل المصادر ويبني public/irab.json والأيقونات (يحتاج python3)
+yarn prepare:data   # مرة واحدة: ينزّل المصادر ويبني public/irab.json وpublic/tafsir.json والأيقونات (يحتاج python3)
 yarn dev            # أثناء التطوير
 yarn build          # نسخة الاستضافة في dist
 yarn build:single   # ملف واحد: dist-single/irab-app.html
@@ -174,10 +174,11 @@ python3 -I scripts/build_data.py Quranic.csv quran-uthmani.txt public
 
 ## المصادر والحقوق
 
-مشروع شخصي غير تجاري. لا يوجد في هذا المستودع نص القرآن ولا بيانات الإعراب ولا ملفات صوت: ينزّل `scripts/prepare.mjs` أول اثنين من مصدريهما بنسخة محددة، والصوت يُسمع من خوادم أصحابه.
+مشروع شخصي غير تجاري. لا يوجد في هذا المستودع نص القرآن ولا بيانات الإعراب ولا التفسير ولا ملفات صوت: ينزّل `scripts/prepare.mjs` الثلاثة الأولى بنسخ محددة، والصوت يُسمع من خوادم أصحابه.
 
 - الإعراب: Quranic Treebank من NoorBayan (https://github.com/NoorBayan/Quranic). ملفاته مفتوحة الرخصة، لكنه مبني على Quranic Arabic Corpus (https://corpus.quran.com)، وشروطه للبحث والاستعمال غير التجاري. خذ إذنًا قبل أي استعمال تجاري.
 - نص القرآن: مشروع تنزيل (https://tanzil.net) عبر quran-text من Quran Academy. يُسمح باستعماله مع ذكر المصدر، ويُمنع تغيير النص.
+- التفسير: التفسير الميسر، مجمع الملك فهد لطباعة المصحف الشريف، من موسوعة القرآن الكريم (https://quranenc.com)، الإصدار 1.0.1. تسمح QuranEnc بإعادة النشر بشروط: لا تعديل ولا إضافة ولا حذف، وذكر الناشر والمصدر ورقم الإصدار، وإبلاغهم بأي ملاحظة، ومتابعة الإصدارات الجديدة. النص هنا كما نُشر، والآيات التي يفسرها الكتاب معًا تظهر بمداها.
 - التلاوات وصوت الكلمات: Quran Foundation (https://quran.com)، وتسجيلات الحصري وأيمن سويد من EveryAyah (https://everyayah.com)، ولم نجد لها رخصة مكتوبة. الحقوق للقراء وأصحاب التسجيلات.
 - الخطوط: Amiri Quran وIBM Plex Sans Arabic، برخصة SIL OFL 1.1، وتأتي من حزمتي `@fontsource`.
 - الدروس وصياغة الإعراب كُتبت لهذا التطبيق، ولم يراجعها مختص.
