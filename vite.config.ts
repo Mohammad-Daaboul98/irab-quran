@@ -24,7 +24,7 @@ const embed = (): Plugin => ({
   name: 'embed', apply: 'build', enforce: 'post',
   closeBundle() {
     const p = join(out, 'index.html'), html = readFileSync(p, 'utf8').replace('<!--pwa-->', '')
-    const data = `<script>window.__IRAB__=${readFileSync('public/irab.json', 'utf8')};window.__TAFSIR__=${readFileSync('public/tafsir.json', 'utf8')}</script>`
+    const data = `<script>window.__IRAB__=${readFileSync('public/irab.json', 'utf8')};window.__TAFSIR__=${readFileSync('public/tafsir.json', 'utf8')};window.__PAGES__={glyph:${readFileSync('public/pages.json', 'utf8')},text:${readFileSync('public/r/hafs.json', 'utf8')},font:"${readFileSync('public/r/hafs.ttf').toString('base64')}"}</script>`
     const at = html.indexOf('<script type="module"'); if (at < 0) throw new Error('module script not found')
     writeFileSync(p, html.slice(0, at) + data + html.slice(at)); renameSync(p, join(out, 'irab-app.html'))
     for (const f of readdirSync(out)) if (f !== 'irab-app.html') rmSync(join(out, f), { recursive: true })

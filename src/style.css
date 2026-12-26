@@ -50,6 +50,22 @@ button.w { font: inherit; line-height: 1.95 } button.w:active { background-color
 .vw { transition: background-color .25s } .vw.say { background: var(--secondary) }
 .points li { position: relative; padding-inline-start: 1.4rem } .points li::before { content: ''; position: absolute; inset-inline-start: 0; top: .6em; width: .55rem; height: .55rem; border: 1.5px solid var(--gold); transform: rotate(45deg) }
 .tafsir { font-size: 1.12rem; line-height: 2; font-family: 'IBM Plex Sans Arabic', 'Amiri Quran', serif }
+/* صفحة المصحف: ١٥ سطرًا بعرض ثابت كما في المطبوع، وحجم الخط يُحسب من مساحة الشاشة */
+main.leafy { padding-bottom: 0 }
+.mushaf { --foot: env(safe-area-inset-bottom); position: relative; display: flex; flex-direction: column; height: 100dvh; padding-bottom: calc(var(--foot) * .5) } .with-player .mushaf { padding-bottom: calc(4.9rem + var(--foot) * .6) }
+.mushaf-bar { display: flex; align-items: center; gap: .15rem; padding: calc(env(safe-area-inset-top) + .3rem) .5rem 0 }
+.leaves { flex: 1; min-height: 0; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; outline: 0 } .leaves::-webkit-scrollbar { display: none }
+.leaves > section { flex: 0 0 100%; min-width: 0; scroll-snap-align: center; scroll-snap-stop: always }
+.leaf { display: flex; flex-direction: column; height: 100%; padding: 0 .6rem; overflow: hidden auto; scrollbar-width: none }
+.leaf-top { display: flex; justify-content: space-between; gap: 1rem; width: 100%; max-width: 44rem; margin: auto; padding: 0 .5rem .1rem; font-size: .88rem; color: var(--muted-foreground) }
+.leaf-lines { flex: 1; min-height: 0; display: grid; grid-template-rows: repeat(15, minmax(1.62em, 1fr)); max-height: 60rem; margin-block: auto; justify-items: center } .leaf-lines.opening { grid-template-rows: repeat(8, 2.3em); align-content: center }
+.ml { display: flex; align-items: center; justify-content: center; width: 16.1em; max-width: 100%; white-space: nowrap; line-height: 1; min-width: 0 } .ml .fit { flex: none; transform-origin: 50% }
+.ml.head { width: 16.1em; margin-block: .12em; border-radius: .5em; border: 1.5px solid var(--gold); background: color-mix(in srgb, var(--gold) 12%, transparent); box-shadow: inset 0 0 0 .14em var(--background), inset 0 0 0 calc(.14em + 1px) var(--gold); overflow: visible } .ml.head span { font-size: 1.05em }
+.ghost { width: 100%; height: .5em; border-radius: 1em; background: var(--secondary); animation: pulse 1.6s ease-in-out infinite } @keyframes pulse { 50% { opacity: .45 } }
+.run { cursor: pointer; border-radius: .35em; padding-block: .32em; transition: background-color .15s; -webkit-box-decoration-break: clone; box-decoration-break: clone } .run.marked { background: color-mix(in srgb, var(--gold) 20%, transparent) } .run.now { background: color-mix(in srgb, var(--good) 22%, transparent) } .run.sel { background: color-mix(in srgb, var(--primary) 20%, transparent) } .run:focus-visible { outline-offset: 0 }
+.leaf-foot { display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.9rem }
+.ayah-panel { position: absolute; z-index: 35; inset: auto .6rem calc(.6rem + var(--foot)); max-width: 34rem; margin: auto; max-height: 52dvh; display: flex; flex-direction: column; border-radius: 1.8rem; padding: .5rem .6rem .6rem; animation: rise .3s cubic-bezier(.32, .72, 0, 1) } .ayah-panel.up { inset: calc(env(safe-area-inset-top) + 3.6rem) .6rem auto; animation-name: drop } .with-player .ayah-panel:not(.up) { bottom: calc(5.4rem + var(--foot) * .6) } @keyframes drop { from { opacity: 0; transform: translateY(-1.2rem) } }
+.panel-tafsir { min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-top: .4rem; padding: .7rem .8rem .4rem; border-top: 1px solid var(--border) }
 /* القوائم والأزرار */
 .group-list > * + *, .group-list li + li { border-top: 1px solid var(--border) }
 .row { transition: background-color .15s } .row:active { background: var(--secondary) } @media (hover: hover) { .row:hover { background: color-mix(in srgb, var(--secondary) 55%, transparent) } }

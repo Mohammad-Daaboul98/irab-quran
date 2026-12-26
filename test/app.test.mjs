@@ -50,8 +50,8 @@ test('ملاحظة وعلامة ومثال واسم، ونسخة احتياطي�
   await b.go('home', '.home'); await b.go('book-notes', '.card'); b.btn('احذف').click(); (await b.until(() => b.btn('اضغط مرة ثانية للحذف'))).click(); await b.until(() => b.$('.empty')); assert.deepEqual([...a.errors, ...b.errors], []); a.close(); b.close()
 })
 test('البحث في القرآن بلا تشكيل', async () => {
-  const a = await boot(); await a.go('mushaf', '.suras'); assert.equal(a.$$('.suras li').length, 114); const i = a.$('input')
-  for (const [q, ref] of [['قل هو الله احد', 's-112-1'], ['الحمد لله رب العالمين', 's-1-2'], ['يخشى الله من عباده العلماء', 's-35-28'], ['الصلاة', ''], ['يا ايها الذين امنوا', ''], ['ذلك الكتاب', 's-2-2'], ['السماوات والارض', ''], ['بسم الله الرحمن الرحيم', 's-1-1'], ['الزكاة', ''], ['ان مع العسر يسرا', 's-94-6'], ['إياك نعبد', 's-1-5'], ['الرحمن على العرش', 's-20-5'], ['مالك يوم الدين', 's-1-4']]) { a.type(i, q); await pause(400); await a.until(() => a.$('.hits h2') && !/يبحث/.test(a.$('.hits').textContent)); const h = a.$$('.hit').map(x => x.getAttribute('href')); assert.ok(h.length, q); if (ref) assert.ok(h.includes('#' + ref), `${q} ${h}`) }
+  const a = await boot(); await a.go('index', '.suras'); assert.equal(a.$$('.suras li').length, 114); const i = a.$('input')
+  for (const [q, ref] of [['قل هو الله احد', 'a-112-1'], ['الحمد لله رب العالمين', 'a-1-2'], ['يخشى الله من عباده العلماء', 'a-35-28'], ['الصلاة', ''], ['يا ايها الذين امنوا', ''], ['ذلك الكتاب', 'a-2-2'], ['السماوات والارض', ''], ['بسم الله الرحمن الرحيم', 'a-1-1'], ['الزكاة', ''], ['ان مع العسر يسرا', 'a-94-6'], ['إياك نعبد', 'a-1-5'], ['الرحمن على العرش', 'a-20-5'], ['مالك يوم الدين', 'a-1-4']]) { a.type(i, q); await pause(400); await a.until(() => a.$('.hits h2') && !/يبحث/.test(a.$('.hits').textContent)); const h = a.$$('.hit').map(x => x.getAttribute('href')); assert.ok(h.length, q); if (ref) assert.ok(h.includes('#' + ref), `${q} ${h}`) }
   assert.deepEqual(a.errors, []); a.close()
 })
 test('بلا IndexedDB يعمل وينبّه', async () => { const a = await boot({ idb: null }); await a.until(() => a.$('.hero')); assert.match(a.$('.home').textContent, /يضيع عند إغلاق/); assert.deepEqual(a.errors, []); a.close() })
@@ -70,7 +70,7 @@ test('عامل الخدمة: بعد التثبيت كل ملفات النسخة 
   assert.equal(JSON.parse(await (await ask('irab.json')).text()).length, 114)
 })
 test('زر الرجوع يغلق اللوح أولًا ثم يرجع شاشة، والسور والآيات تُختار من لوح', async () => {
-  const a = await boot(); await a.until(() => a.$('.hero')); await a.go('mushaf', '.suras'); await a.go('s-2', '#v286'); a.btn('اذهب إلى آية').click(); (await a.until(() => a.btn('آية 255', a.$('.sheet') ?? a.w.document.createElement('p')))).click()
+  const a = await boot(); await a.until(() => a.$('.hero')); await a.go('index', '.suras'); await a.go('s-2', '#v286'); a.btn('اذهب إلى آية').click(); (await a.until(() => a.btn('آية 255', a.$('.sheet') ?? a.w.document.createElement('p')))).click()
   await a.until(() => a.w.location.hash === '#s-2-255' && !a.$('.sheet')); a.$('#v3 .w').click(); await a.until(() => a.$('.sheet .line')); a.w.history.back(); await a.until(() => !a.$('.sheet')); assert.equal(a.w.location.hash, '#s-2-255')
   a.w.history.back(); await a.until(() => a.w.location.hash === '#s-2'); a.w.history.back(); await a.until(() => a.$('.suras')); await a.go('quiz', '.check'); a.btn('من أين الآيات؟').click(); await a.until(() => a.$$('.sheet [role=option]').length === 115)
   a.type(a.$('.sheet input'), 'الكهف'); await a.until(() => a.$$('.sheet [role=option]').length === 1); a.$('.sheet [role=option]').click(); await a.until(() => /الكهف/.test(a.btn('من أين الآيات؟').textContent)); assert.deepEqual(a.errors, []); a.close()
@@ -108,4 +108,24 @@ test('التفسير: يفتح تحت الآية ويُغلق، بنص المص�
   await a.until(() => a.$('#v2 .tafsir')); assert.equal(a.$('#v2 .tafsir').textContent, all[111][1][2]); assert.equal(b().getAttribute('aria-expanded'), 'true'); assert.match(a.$('#v2').textContent, /التفسير الميسر/); assert.equal(a.$$('.tafsir').length, 1)
   b().click(); await a.until(() => !a.$('.tafsir'))
   await a.go('s-93', '#v11'); a.btn('تفسير الآية', a.$('#v2')).click(); await a.until(() => /تفسير الآيات ١ إلى ٣ معًا/.test(a.$('#v2').textContent)); assert.deepEqual(a.errors, []); a.close()
+})
+test('المصحف: ٦٠٤ صفحات بأسطر المطبوع، وضغط آية يفتح خياراتها، والتقليب يحفظ المكان', async () => {
+  const { gunzipSync } = await import('node:zlib'), { PAGES } = await import('./app.mjs'), un = x => JSON.parse(gunzipSync(Buffer.from(x, 'base64')))
+  const glyph = un(PAGES.glyph), text = un(PAGES.text), seen = new Set(); assert.equal(glyph.length, 604)
+  const starts = { 1: '1:1', 22: '2:142', 50: '3:1', 77: '4:1', 201: '9:93', 293: '17:105', 582: '78:1', 604: '112:1' }
+  glyph.forEach((p, i) => { assert.equal(p.l.length, i < 2 ? 8 : 15); if (starts[i + 1]) assert.ok(p.l.some(l => l[0] === 't' && l[1].some(r => `${r[0]}:${r[1]}` === starts[i + 1])), starts[i + 1]); p.l.forEach((l, j) => { const m = text[i].l[j]; assert.equal(l[0], m[0]); if (l[0] === 't') { l[1].forEach((r, k) => { assert.deepEqual(r.slice(0, 2), m[1][k].slice(0, 2)); seen.add(`${r[0]}:${r[1]}`) }) } }) }); assert.equal(seen.size, 6236)
+  const net = {}, a = await boot({ net }); await a.go('mushaf', '.leaf .run'); assert.ok(a.$('.leaves > section:not([aria-hidden=true]) [aria-label="الصفحة ١"]')); assert.equal(a.$$('.leaves > section').length, 604); assert.ok(a.$$('.leaf').length <= 3)
+  await a.go('a-2-255', '.run.sel'); const page = () => a.$('.leaves > section[aria-hidden=false]'); assert.ok(page().querySelector('[aria-label="الصفحة ٤٢"]'))
+  page().querySelector('.run[data-v="255"]').click(); await a.until(() => a.$('.ayah-panel')); assert.match(a.$('.ayah-panel').textContent, /البقرة ٢٥٥/)
+  a.btn('التفسير', a.$('.ayah-panel')).click(); await a.until(() => a.$('.ayah-panel .tafsir')); const one = a.$('.ayah-panel .tafsir').textContent; page().querySelector('.run[data-v="256"]').click(); await a.until(() => /٢٥٦/.test(a.$('.ayah-panel b').textContent) && a.$('.ayah-panel .tafsir') && a.$('.ayah-panel .tafsir').textContent !== one)
+  a.btn('علامة', a.$('.ayah-panel')).click(); await a.until(() => page().querySelector('.run.marked[data-v="256"]'))
+  a.btn('اقرأ من هنا', a.$('.ayah-panel')).click(); await a.until(() => a.played.at(-1)?.endsWith('Husary_64kbps/002256.mp3')); await a.until(() => page().querySelector('.run.now[data-v="256"]')); a.w.__audios[0].end(); await a.until(() => a.played.at(-1)?.endsWith('002257.mp3')); await a.until(() => page().querySelector('[aria-label="الصفحة ٤٣"]'))
+  a.btn('أغلق المشغّل').click(); a.btn('الصفحة التالية').click(); await a.until(() => page().querySelector('[aria-label="الصفحة ٤٤"]'))
+  a.btn('العلامات').click(); await a.until(() => /ضع علامة على الصفحة ٤٤/.test(a.$('.sheet')?.textContent)); a.btn('ضع علامة على الصفحة ٤٤').click(); await a.until(() => a.$$('.sheet li').length === 2); [...a.$$('.sheet li button')].find(b => /البقرة ٢٥٦/.test(b.textContent)).click(); await a.until(() => page().querySelector('[aria-label="الصفحة ٤٢"]'))
+  await pause(500); await a.go('home', '.hero'); await a.go('mushaf', '.leaf .run'); assert.ok(page().querySelector('[aria-label="الصفحة ٤٢"]')); assert.deepEqual(a.errors, []); a.close()
+})
+test('البحث يفهم السورة ورقم الآية والصفحة والجزء، ويفتح صفحة الآية', async () => {
+  const a = await boot(); await a.go('index', '.suras'); const spot = async q => { a.type(a.$('input'), q); await pause(60); return a.$('.spot a')?.getAttribute('href') ?? null }
+  assert.equal(await spot('البقرة ٢٥٥'), '#a-2-255'); assert.equal(await spot('2:255'), '#a-2-255'); assert.equal(await spot('سورة يس آية 58'), '#a-36-58'); assert.equal(await spot('كهف 10'), '#a-18-10'); assert.equal(await spot('صفحة ٥٠'), '#page-50'); assert.equal(await spot('جزء 30'), '#page-582'); assert.equal(await spot('البقرة 287'), null); assert.equal(await spot('آل عمران 7'), '#a-3-7')
+  a.type(a.$('input'), 'الله لا اله الا هو الحي القيوم'); await a.until(() => a.$$('.hit').length >= 2); assert.equal(a.$('.hit').getAttribute('href'), '#a-2-255'); await a.go('a-2-255', '.run.sel'); await a.go('page-604', '.leaf [aria-label="الناس ٦"]'); assert.deepEqual(a.errors, []); a.close()
 })

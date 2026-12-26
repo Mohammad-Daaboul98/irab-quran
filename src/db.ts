@@ -1,5 +1,5 @@
 import Dexie from 'dexie'
-export interface Mark { id: string; at: number }
+export interface Mark { id: string; at: number; name?: string }
 export interface Note { id: string; ref: string; text: string; at: number }
 export interface Example { id: string; text: string; parts: { w: string; i: string }[]; at: number }
 export interface Progress { id: string; best: number; total: number; at: number }
@@ -43,7 +43,7 @@ export async function exportAll(): Promise<Backup> {
 const isStr = (x: unknown): x is string => typeof x === 'string'
 const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x)
 const VALID: Record<TableName, (r: Record<string, unknown>) => boolean> = {
-  marks: r => isNum(r.at), notes: r => isStr(r.text) && isStr(r.ref) && isNum(r.at),
+  marks: r => isNum(r.at) && (r.name === undefined || isStr(r.name)), notes: r => isStr(r.text) && isStr(r.ref) && isNum(r.at),
   examples: r => isStr(r.text) && isNum(r.at) && Array.isArray(r.parts) && r.parts.every(p => p && isStr(p.w) && isStr(p.i)),
   progress: r => isNum(r.best) && isNum(r.total) && isNum(r.at), review: r => isNum(r.box) && isNum(r.due), kv: r => 'value' in r,
 }

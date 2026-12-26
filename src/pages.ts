@@ -1,0 +1,78 @@
+import { gunzipSync, strFromU8 } from 'fflate'
+import { useQuery } from '@tanstack/react-query'
+import { COUNTS } from './data.ts'
+/** بيانات صفحات المصحف وخطوطها. ٦٠٤ صفحات، كل سطر فيها كما في المطبوع */
+export type Run = [number, number, string]
+export type Line = ['h', number, string] | ['b', string] | ['t', Run[]]
+/** f رقم خط QCF4 لهذه الصفحة. صفحات النص بلا f وخطها واحد */
+export interface Leaf { f?: number; l: Line[] }
+export interface Pack { pages: Leaf[]; first: Map<string, number> }
+declare global { interface Window { __PAGES__?: { glyph: string; text: string; font: string } } }
+export const LAST = 604
+/** تحفظ خطوط المصحف هنا، لا في مخزن النسخة، فلا تضيع عند تحديث التطبيق */
+const STORE = 'mushaf-v1'
+const QCF = 'https://cdn.jsdelivr.net/gh/MohamadHajjRabee/quran-qcf4@5130511027e769f0a8f4eeb7f00f46bde3788d60/fonts-woff2/'
+export const JUZ = Array.from({ length: 30 }, (_, i) => (i ? i * 20 + 2 - (i === 6 || i === 10 ? 1 : 0) : 1))
+export const juzOf = (p: number): number => JUZ.filter(x => x <= p).length
+
+function open(b64: string): Pack {
+  const pages = JSON.parse(strFromU8(gunzipSync(Uint8Array.from(atob(b64), c => c.charCodeAt(0))))) as Leaf[], first = new Map<string, number>()
+  pages.forEach((p, i) => p.l.forEach(l => { if (l[0] === 't') for (const [s, v] of l[1]) { const k = `${s}:${v}`; if (!first.has(k)) first.set(k, i + 1) } }))
+  return { pages, first }
+}
+async function load(url: string, inline?: string): Promise<Pack> {
+  if (inline) return open(inline)
+  const r = await fetch(url); if (!r.ok) throw new Error(`تعذّر تحميل صفحات المصحف (${r.status})`)
+  return open((await r.json()) as string)
+}
+export const glyphQuery = { queryKey: ['pages', 'glyph'], queryFn: () => load('./pages.json', window.__PAGES__?.glyph), gcTime: Infinity }
+export const textQuery = { queryKey: ['pages', 'hafs'], queryFn: () => load('./r/hafs.json', window.__PAGES__?.text), gcTime: Infinity }
+export const useGlyphs = () => useQuery(glyphQuery)
+/** أول آية تبدأ في الصفحة، أو الآية التي تملؤها إن لم تبدأ فيها آية */
+export function firstOn(pack: Pack, p: number): [number, number] {
+  const runs = pack.pages[p - 1].l.flatMap(l => (l[0] === 't' ? l[1] : [])), r = runs.find(([s, v]) => pack.first.get(`${s}:${v}`) === p) ?? runs[0]
+  return [r[0], r[1]]
+}
+export const holds = (pack: Pack, p: number, s: number, v: number): boolean => pack.pages[p - 1].l.some(l => l[0] === 't' && l[1].some(r => r[0] === s && r[1] === v))
+export const pageOf = (pack: Pack, s: number, v: number): number => pack.first.get(`${s}:${Math.min(v, COUNTS[s - 1])}`) ?? 1
+export const surasOn = (pack: Pack, p: number): number[] => [...new Set(pack.pages[p - 1].l.flatMap(l => (l[0] === 't' ? l[1].map(r => r[0]) : [])))]
+
+/* ---------- الخطوط ---------- */
+export const TEXT_FONT = 'KFGQPC Hafs'
+export const glyphFont = (f: number): string => `QCF4 ${f}`
+const HEADS = 0
+const fileOf = (f: number): string => QCF + (f === HEADS ? 'QCF4_QBSML.woff2' : `QCF4_Hafs_${String(f).padStart(2, '0')}_W.woff2`)
+export const ALL_FONTS = Array.from({ length: 48 }, (_, i) => i)
+const store = async (): Promise<Cache | null> => { try { return 'caches' in window && !window.__IRAB__ ? await caches.open(STORE) : null } catch { return null } }
+async function bytes(url: string): Promise<ArrayBuffer> {
+  const c = await store(), hit = await c?.match(url); if (hit) return hit.arrayBuffer()
+  const r = await fetch(url); if (!r.ok) throw new Error(String(r.status))
+  const b = await r.arrayBuffer(); if (!b.byteLength) throw new Error('empty')
+  await c?.put(url, new Response(b.slice(0), { headers: { 'Content-Type': 'font/woff2' } })).catch(() => undefined)
+  return b
+}
+const live = new Map<string, Promise<void>>(), faces = new Map<string, FontFace>()
+export const ready = new Set<string>()
+function add(name: string, data: () => Promise<ArrayBuffer>): Promise<void> {
+  const was = live.get(name); if (was) return was
+  if (typeof FontFace === 'undefined') return Promise.reject(new Error('no fonts'))
+  const p = data().then(async b => { const f = await new FontFace(name, b).load(); document.fonts.add(f); faces.set(name, f); ready.add(name) }).catch(e => { live.delete(name); throw e })
+  live.set(name, p); return p
+}
+/** أبقينا ستة خطوط فقط في الذاكرة، ومعها خط العناوين والبسملة. الباقي يعود من مخزن الجهاز */
+export function loadGlyph(f: number): Promise<void> {
+  const p = add(glyphFont(f), () => bytes(fileOf(f)))
+  const old = [...faces.keys()].filter(k => k.startsWith('QCF4') && k !== glyphFont(0) && k !== glyphFont(1) && k !== glyphFont(f))
+  for (const k of old.slice(0, Math.max(0, old.length - 5))) { document.fonts.delete(faces.get(k)!); faces.delete(k); live.delete(k); ready.delete(k) }
+  return p
+}
+export const loadText = (): Promise<void> => add(TEXT_FONT, async () => (window.__PAGES__ ? Uint8Array.from(atob(window.__PAGES__.font), c => c.charCodeAt(0)).buffer : bytes('./r/hafs.ttf')))
+export const fontsFor = (leaf: Leaf): number[] => [...new Set([leaf.f!, ...leaf.l.flatMap(l => (l[0] === 'h' ? [HEADS] : l[0] === 'b' ? [1] : []))])]
+export const canKeep = (): boolean => 'caches' in window && !window.__IRAB__
+export async function keptFonts(): Promise<number> { const c = await store(); if (!c) return 0; const have = new Set((await c.keys()).map(k => k.url)); return ALL_FONTS.filter(f => have.has(fileOf(f))).length }
+export async function keepAll(tick: (n: number) => void, stopped: () => boolean): Promise<void> {
+  const c = await store(); if (!c) return
+  const have = new Set((await c.keys()).map(k => k.url)), todo = ALL_FONTS.filter(f => !have.has(fileOf(f))); let n = ALL_FONTS.length - todo.length; tick(n)
+  const run = async (): Promise<void> => { for (let f = todo.shift(); f !== undefined && !stopped(); f = todo.shift()) { await bytes(fileOf(f)); tick(++n) } }
+  const bad = (await Promise.allSettled([run(), run(), run()])).find(x => x.status === 'rejected'); if (bad) throw (bad as PromiseRejectedResult).reason
+}

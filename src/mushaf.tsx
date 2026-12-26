@@ -9,7 +9,7 @@ import { uid } from './db.ts'
 import { irabWord, morph, POS_AR, tint } from './irab.ts'
 import { lessonsFor } from './lessons.ts'
 import { erase, qc, setSetting, suraQuery, useSetting, useSura, useTable, write } from './query.ts'
-import { search } from './search.ts'
+import { findRef, search } from './search.ts'
 import { TafsirFold } from './tafsir.tsx'
 import { cn, go, showSheet, toast, verses } from './ui.ts'
 
@@ -73,13 +73,15 @@ async function toggleMark(id: string, on: boolean): Promise<void> {
 export function SuraList() {
   const [q, type] = useState(''), [slow, settle] = useState(''), k = plain(q), [last] = useSetting('last', ''), [ls, lv] = last.split(':').map(Number)
   useEffect(() => { const t = setTimeout(() => settle(plain(q)), 350); return () => clearTimeout(t) }, [q])
+  const spot = findRef(q)
   const hits = useQuery({ queryKey: ['search', slow], queryFn: () => search(slow), enabled: slow.length > 2 && slow === k })
   const list = SURAS.map((n, i) => ({ n, i })).filter(({ n, i }) => !k || plain(n).includes(k) || String(i + 1) === q.trim())
-  return <Page title="المصحف">
-    <SearchBox value={q} onChange={type} label="اسم سورة أو كلمات من آية" />
-    {!k && SURAS[ls - 1] && <a href={`#s-${ls}-${lv}`} className="resume night press mt-4 flex items-center gap-4 rounded-3xl px-5 py-4"><BookOpenText className="size-7 text-gold" aria-hidden /><span className="flex-1"><span className="block text-muted-foreground">تابع القراءة</span><span className="block text-[1.2rem] font-semibold">{verseName(ls, lv)}</span></span><ChevronLeft className="size-6" aria-hidden /></a>}
-    {k.length > 2 && <div className="hits mt-5" aria-live="polite">{hits.data && slow === k ? <><h2 className="mb-3 text-[1.2rem] font-semibold">{hits.data.rows.length ? `${hits.data.more ? 'أول ' : ''}${verses(hits.data.rows.length)} فيها هذا النص` : 'لا توجد آية فيها هذا النص'}</h2><Group>{hits.data.rows.map(r => <a key={`${r.s}:${r.v}`} className="hit row block px-4 py-3" href={`#s-${r.s}-${r.v}`}><span className="quran-face block text-[1.55rem] leading-[2.1]">{r.text}</span><span className="text-muted-foreground">{verseName(r.s, r.v)}</span></a>)}</Group></> : <p className="text-muted-foreground">يبحث في الآيات…</p>}</div>}
-    {list.length > 0 && <Group className="mt-5"><ol className="suras">{list.map(({ n, i }) => <li key={i}><Row href={`#s-${i + 1}`} lead={<Medal n={i + 1} />} title={<span className="text-[1.12rem]">{n}</span>} value={verses(COUNTS[i])} /></li>)}</ol></Group>}
+  return <Page title="الفهرس والبحث" up="mushaf">
+    <SearchBox value={q} onChange={type} label="كلمات من آية، أو سورة ورقم آية" />
+    {spot && <Group className="spot mt-4"><Row icon={BookOpenText} title={spot.label} sub="افتحها في المصحف" href={`#${spot.to}`} /></Group>}
+    {!k && SURAS[ls - 1] && <a href="#mushaf" className="resume night press mt-4 flex items-center gap-4 rounded-3xl px-5 py-4"><BookOpenText className="size-7 text-gold" aria-hidden /><span className="flex-1"><span className="block text-muted-foreground">تابع القراءة</span><span className="block text-[1.2rem] font-semibold">{verseName(ls, lv)}</span></span><ChevronLeft className="size-6" aria-hidden /></a>}
+    {k.length > 2 && <div className="hits mt-5" aria-live="polite">{hits.data && slow === k ? <><h2 className="mb-3 text-[1.2rem] font-semibold">{hits.data.rows.length ? `${hits.data.more ? 'أول ' : ''}${verses(hits.data.rows.length)} فيها هذا النص` : 'لا توجد آية فيها هذا النص'}</h2><Group>{hits.data.rows.map(r => <a key={`${r.s}:${r.v}`} className="hit row block px-4 py-3" href={`#a-${r.s}-${r.v}`}><span className="quran-face block text-[1.55rem] leading-[2.1]">{r.text}</span><span className="text-muted-foreground">{verseName(r.s, r.v)}</span></a>)}</Group></> : <p className="text-muted-foreground">يبحث في الآيات…</p>}</div>}
+    {list.length > 0 && <Group className="mt-5"><ol className="suras">{list.map(({ n, i }) => <li key={i}><Row href={`#a-${i + 1}-1`} lead={<Medal n={i + 1} />} title={<span className="text-[1.12rem]">{n}</span>} value={verses(COUNTS[i])} /></li>)}</ol></Group>}
   </Page>
 }
 /** رقم داخل نجمة ثمانية كعلامة الآية في المصاحف */
@@ -142,7 +144,7 @@ export function Reader({ s, at }: { s: number; at: number }) {
       {s !== 1 && s !== 9 && <p className="quran-face mt-3 text-[1.9rem] leading-[2]">{BASMALA}</p>}
       <div className="mt-4 flex flex-wrap justify-center gap-2.5"><Listen look="main" label="اسمع السورة" icon={Play} id={`s${s}:1`} act={() => playFrom(s, 1)} /><Button look="glass" icon={Mic} aria-label="القارئ" onClick={pickReciter}><span className="max-w-[11rem] truncate">{reciter.name.split('،')[0]}</span></Button></div>
     </header>
-    <Group className="mt-4"><IrabRow sura={sura} s={s} v={now} /><Row icon={Palette} title="لوّن حالات الإعراب" end={<Switch label="لوّن حالات الإعراب" checked={colour} onChange={paint} />} /><SaveSura s={s} /></Group>
+    <Group className="mt-4"><Row icon={BookOpenText} title="صفحة المصحف" sub={`من الآية ${ar(now)}`} href={`#a-${s}-${now}`} /><IrabRow sura={sura} s={s} v={now} /><Row icon={Palette} title="لوّن حالات الإعراب" end={<Switch label="لوّن حالات الإعراب" checked={colour} onChange={paint} />} /><SaveSura s={s} /></Group>
     {colour && <Legend className="mt-5 px-2" />}
     <div ref={box} className={cn('reader mt-4 rounded-[2rem] bg-card px-4', !colour && 'plainink')} data-s={s}>{sura?.slice(0, whole ? undefined : Math.max(at + 8, 16)).map((w, i) => <VerseCard key={i} words={w} s={s} v={i + 1} marked={marked.has(`${s}:${i + 1}`)} notes={noted.get(`${s}:${i + 1}`) ?? 0} />)}</div>
     <Heading className="sr-only">التنقل بين السور</Heading>

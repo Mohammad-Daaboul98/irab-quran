@@ -15,6 +15,8 @@ import { durable, openDb, setting } from './db.ts'
 import { Exam } from './exam.tsx'
 import { InstallCard, watchInstall } from './install.tsx'
 import { LessonList, LessonPage, Practice, useDue } from './learn.tsx'
+import { Mushaf } from './leaf.tsx'
+import { LAST } from './pages.ts'
 import { LESSONS } from './lessons.ts'
 import { Irab, Legend, openVerse, Reader, SOURCE, SuraList, Verse, verseName } from './mushaf.tsx'
 import { loadSettings, qc, useSetting, useSura, useTable } from './query.ts'
@@ -35,7 +37,7 @@ function Home() {
     </section>}
     {!hidden && <InstallCard onHide={() => hide(true)} />}
     <Group className="mt-4">
-      {SURAS[ls - 1] ? <Row href={`#s-${ls}-${lv}`} icon={BookOpenText} title="تابع القراءة" sub={`${verseName(ls, lv)} من ${ar(COUNTS[ls - 1])}`} /> : <Row href="#s-1" icon={BookOpenText} title="ابدأ من الفاتحة" sub="اضغط أي كلمة لترى إعرابها" />}
+      {SURAS[ls - 1] ? <Row href="#mushaf" icon={BookOpenText} title="تابع القراءة" sub={`${verseName(ls, lv)} من ${ar(COUNTS[ls - 1])}`} /> : <Row href="#mushaf" icon={BookOpenText} title="افتح المصحف" sub="صفحات المصحف كما في المطبوع" />}
       {next ? <Row href={`#l-${next.id}`} icon={GraduationCap} title={done.size ? 'الدرس التالي' : 'ابدأ أول درس'} sub={`${next.title}، ${ar(done.size)} من ${ar(LESSONS.length)} منجزة`} /> : <Row href="#lessons" icon={GraduationCap} title="أنهيت كل الدروس" sub="ارجع إلى أي درس متى شئت" />}
       <Row href="#quiz" icon={ListChecks} title={wait.length ? 'المراجعة' : 'التمرين'} sub={wait.length ? `${count(wait.length, 'سؤال واحد ينتظرك', 'سؤالان ينتظرانك', 'أسئلة تنتظرك', 'سؤالًا ينتظرك')} اليوم` : 'أسئلة جديدة من القرآن'} />
     </Group>
@@ -46,7 +48,11 @@ function screen(hash: string): ReactNode {
   const m = /^s-(\d+)(?:-(\d+))?$/.exec(hash)
   if (m && +m[1] >= 1 && +m[1] <= 114) return <Reader key={m[1]} s={+m[1]} at={Math.min(+(m[2] ?? 0), COUNTS[+m[1] - 1])} />
   if (hash.startsWith('l-')) return <LessonPage id={hash.slice(2)} />
-  if (hash === 'mushaf') return <SuraList />
+  const a = /^a-(\d+)-(\d+)$/.exec(hash), page = /^page-(\d+)$/.exec(hash)
+  if (a && +a[1] >= 1 && +a[1] <= 114) return <Mushaf ayah={[+a[1], Math.min(Math.max(+a[2], 1), COUNTS[+a[1] - 1])]} />
+  if (page) return <Mushaf page={Math.min(Math.max(+page[1], 1), LAST)} />
+  if (hash === 'mushaf') return <Mushaf />
+  if (hash === 'index') return <SuraList />
   if (hash === 'lessons') return <LessonList />
   if (hash === 'quiz') return <Practice />
   if (hash === 'exam') return <Exam />
@@ -62,7 +68,7 @@ class Guard extends Component<{ children: ReactNode }, { e: Error | null }> {
 
 /* ---------- شريط الأقسام والمشغّل ---------- */
 const NAV: [string, typeof House][] = [['الرئيسية', House], ['المصحف', BookOpenText], ['الدروس', GraduationCap], ['التمرين', ListChecks], ['دفتري', NotebookPen]]
-const section = (h: string): number => (/^s-/.test(h) ? 1 : /^l-/.test(h) ? 2 : h === 'exam' ? 3 : Math.max(TABS.indexOf(h.split('-')[0]), 0))
+const section = (h: string): number => (/^(s-|a-|page-|index$)/.test(h) ? 1 : /^l-/.test(h) ? 2 : h === 'exam' ? 3 : Math.max(TABS.indexOf(h.split('-')[0]), 0))
 function TabBar({ hash }: { hash: string }) {
   const at = section(hash)
   return <nav className="tabbar glass" aria-label="أقسام التطبيق"><span className="lens" aria-hidden style={{ '--i': at } as React.CSSProperties} />{NAV.map(([t, Icon], i) => <a key={t} href={`#${TABS[i]}`} aria-current={i === at ? 'page' : undefined}><Icon className="size-6.5" strokeWidth={i === at ? 2.3 : 1.8} aria-hidden /><span>{t}</span></a>)}</nav>
@@ -100,10 +106,10 @@ function useTuck(hash: string): boolean {
   return tuck
 }
 function App() {
-  const { hash, move } = useStore(route), tuck = useTuck(hash), bar = showsBar(useStore(player)), open = useStore(sheet)?.open
+  const { hash, move } = useStore(route), leafy = /^(mushaf$|a-|page-)/.test(hash), tuck = useTuck(hash) || leafy, bar = showsBar(useStore(player)), open = useStore(sheet)?.open
   useLook()
   return <>
-    <main id="main" className={cn(bar && 'with-player')} inert={open || undefined}><div key={hash.startsWith('book') ? 'book' : hash} className={`screen ${move}`}><Guard key={hash}>{screen(hash)}</Guard></div></main>
+    <main id="main" className={cn(bar && 'with-player', leafy && 'leafy')} inert={open || undefined}><div key={hash.startsWith('book') ? 'book' : hash} className={`screen ${move}`}><Guard key={hash}>{screen(hash)}</Guard></div></main>
     <div className={cn('dock', tuck && 'tuck')}><MiniPlayer /><TabBar hash={hash} /></div>
     <SheetHost /><ToastHost />
   </>

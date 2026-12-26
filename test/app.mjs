@@ -8,7 +8,7 @@ const at = html.indexOf('<script type="module"'), open = html.indexOf('>', at) +
 const code = html.slice(open, end), dataAt = html.indexOf('window.__IRAB__='), data = html.slice(dataAt, html.indexOf('</script>', dataAt))
 export const css = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(x => x[1]).join('\n')
 const cut = data.indexOf(';window.__TAFSIR__=')
-export const IRAB = JSON.parse(data.slice(data.indexOf('['), cut)), TAFSIR = JSON.parse(data.slice(data.indexOf('[', cut)))
+export const IRAB = JSON.parse(data.slice(data.indexOf('['), cut)), TAFSIR = JSON.parse(data.slice(data.indexOf('[', cut), data.indexOf(';window.__PAGES__='))), PAGES = JSON.parse(data.slice(data.indexOf(';window.__PAGES__=') + 18).replace('{glyph:', '{"glyph":').replace(',text:', ',"text":').replace(',font:', ',"font":'))
 export async function boot({ idb = new IDBFactory(), hash = '', net = null, hosted = false } = {}) {
   const errors = [], vc = new VirtualConsole(); vc.on('jsdomError', e => { if (!/Not implemented/.test(e.message)) errors.push(e.message) }); vc.on('error', e => errors.push(String(e)))
   const dom = new JSDOM('<!doctype html><html lang="ar" dir="rtl"><body><div id="app"></div></body></html>', { url: 'https://app.test/' + hash, runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: vc })
@@ -16,8 +16,8 @@ export async function boot({ idb = new IDBFactory(), hash = '', net = null, host
   if (idb) { w.indexedDB = idb; w.IDBKeyRange = IDBKeyRange }
   w.scrollTo = () => {}; w.Element.prototype.scrollIntoView = () => {}; w.structuredClone = structuredClone; w.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }; w.PointerEvent ??= w.MouseEvent; w.File ??= File; w.TextDecoder = TextDecoder; w.TextEncoder = TextEncoder
   w.addEventListener('unhandledrejection', e => errors.push(String(e.reason)))
-  const played = net ? fakes(w, net, IRAB) : []
-  if (!hosted) { w.__IRAB__ = IRAB; w.__TAFSIR__ = TAFSIR }
+  const played = net ? fakes(w, net, IRAB, PAGES) : []
+  if (!hosted) { w.__IRAB__ = IRAB; w.__TAFSIR__ = TAFSIR; w.__PAGES__ = PAGES }
   w.eval(`(()=>{${code}\n})()`)
   const $ = s => w.document.querySelector(s), $$ = s => [...w.document.querySelectorAll(s)]
   const until = async (f, what = f) => { for (let i = 0; i < 400; i++) { const r = f(); if (r) return r; await new Promise(r => setTimeout(r, 10)) } throw new Error('timeout: ' + errors.join(' ; ').slice(0, 400) + ' | ' + what + ' | ' + $('#app')?.textContent.slice(0, 200)) }

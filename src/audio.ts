@@ -152,7 +152,7 @@ export function play(tracks: Track[], id: string): void {
   if (!tracks.length) return
   list = tracks; key = id; repeat = false; missed = -9; deaf = false; timing = null
   const s = tracks[0].s
-  if (!tracks[0].w && !reciter.plain && navigator.onLine !== false) getTimings(reciter.id, s).then(t => { if (key === id && list[0]?.s === s) timing = t }, () => undefined)
+  if (!tracks[0].w && !reciter.plain && !id.startsWith('p') && navigator.onLine !== false) getTimings(reciter.id, s).then(t => { if (key === id && list[0]?.s === s) timing = t }, () => undefined)
   void load(0)
 }
 export function stop(): void { turn++; if (talking) hush(); talking = false; list = []; key = ''; said = ''; timing = null; if (el) { el.onerror = null; el.pause(); el.removeAttribute('src') } if (blob) { URL.revokeObjectURL(blob); blob = '' } clearMarks('say'); clearMarks('playing'); changed() }
@@ -163,6 +163,9 @@ export const toggle = (): void => {
 export const jump = (d: number): void => { const n = near(d); if (n >= 0) void load(n) }
 export const playVerse = (s: number, v: number): void => play([{ url: verseUrl(reciter, s, v), s, v }], `v${s}:${v}`)
 export const playFrom = (s: number, v: number): void => play(verseTracks(reciter, s, v, COUNTS[s - 1]), `s${s}:${v}`)
+/** من آية في صفحة المصحف إلى آخر القرآن، حتى يوقفه المستخدم */
+const tracksOn = (r: Reciter, s: number, v: number): Track[] => Array.from({ length: 115 - s }, (_, i) => s + i).flatMap(n => verseTracks(r, n, n === s ? v : 1, COUNTS[n - 1]))
+export const playOn = (s: number, v: number): void => play(tracksOn(reciter, s, v), `p${s}:${v}`)
 export const playWord = (s: number, v: number, w: number): void => play([{ url: wordUrl(s, v, w), s, v, w }], `w${s}:${v}:${w}`)
 export const playWords = (s: number, v: number, n: number): void => play(wordTracks(s, v, n), `ww${s}:${v}`)
 /** سماع الإعراب: كلمة، أو آية كاملة، أو من آية إلى آخر السورة مع تلاوة كل آية قبل إعرابها */
@@ -176,7 +179,7 @@ export const setRate = (v: number): void => { rate = v; if (el) { el.defaultPlay
 export function setReciter(id: number): void {
   reciter = RECITERS.find(r => r.id === id) ?? RECITERS[0]; setSetting('reciter', reciter.id)
   if (irabMode()) { for (const t of list) if (!t.w) t.url = verseUrl(reciter, t.s, t.basmala ? 1 : t.v); if (list[0]?.basmala) list[0].url = verseUrl(reciter, 1, 1); timing = null; changed(); return }
-  if (list.length && !list[at].w) { const { s, v } = list[at], k = key; if (k.startsWith('s')) play(verseTracks(reciter, s, v, COUNTS[s - 1]), k); else playVerse(s, v) } else changed()
+  if (list.length && !list[at].w) { const { s, v } = list[at], k = key; if (k.startsWith('s')) play(verseTracks(reciter, s, v, COUNTS[s - 1]), k); else if (k.startsWith('p')) play(tracksOn(reciter, s, v), k); else playVerse(s, v) } else changed()
 }
 function describe(t: Track): void {
   if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined') return

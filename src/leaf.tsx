@@ -1,0 +1,152 @@
+import { ArrowRight, BookMarked, BookOpenText, Bookmark, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Download, ListOrdered, Mic, Pencil, Play, ScrollText, Search, StickyNote, Trash2, X } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
+import { player, playOn, stop } from './audio.ts'
+import { ask, Button, Group, LinkButton, pickReciter, Row, Skeleton, useStore } from './components.tsx'
+import { ar, digits, SURAS } from './data.ts'
+import type { Mark } from './db.ts'
+import { noteFor, openVerse, verseName } from './mushaf.tsx'
+import { canKeep, firstOn, fontsFor, glyphFont, holds, JUZ, juzOf, keepAll, keptFonts, LAST, loadGlyph, loadText, pageOf, ready, surasOn, TEXT_FONT, textQuery, useGlyphs, type Leaf, type Line, type Pack } from './pages.ts'
+import { erase, qc, setSetting, useSetting, useTable, write } from './query.ts'
+import { Tafsir } from './tafsir.tsx'
+import { closeSheet, cn, go, route, sheet, showSheet, toast } from './ui.ts'
+
+type Ref = [number, number]
+const same = (a: Ref | null, s: number, v: number): boolean => a?.[0] === s && a[1] === v
+/** الخط جاهز، أو ننتظره، أو تأخر فنعرض نص الصفحة بخط واحد خفيف محفوظ مع التطبيق */
+function useFace(leaf: Leaf): 'wait' | 'glyph' | 'text' {
+  const need = fontsFor(leaf), key = need.join(), on = (): boolean => need.every(f => ready.has(glyphFont(f)))
+  const [face, set] = useState<'wait' | 'glyph' | 'text'>(on() ? 'glyph' : 'wait')
+  useEffect(() => {
+    if (on()) { set('glyph'); return }
+    let alive = true
+    const text = (): void => { void loadText().catch(() => undefined).then(() => { if (alive) set(f => (f === 'glyph' ? f : 'text')) }) }, t = setTimeout(text, 1500)
+    Promise.all(need.map(loadGlyph)).then(() => { if (alive) { clearTimeout(t); set('glyph') } }, () => { clearTimeout(t); text() })
+    return () => { alive = false; clearTimeout(t) }
+  }, [key])
+  return face
+}
+const LineView = memo(function LineView({ line, face, f, sel, now, marked }: { line: Line; face: 'glyph' | 'text'; f: number; sel: Ref | null; now: Ref | null; marked: Set<string> }) {
+  const font = (n: number): React.CSSProperties => ({ fontFamily: face === 'glyph' ? `'${glyphFont(n)}'` : `'${TEXT_FONT}', 'Amiri Quran', serif` })
+  if (line[0] === 'h') return <div className="ml head"><span style={font(0)}>{line[2]}</span></div>
+  if (line[0] === 'b') return <div className="ml mid"><span style={font(1)}>{line[1]}</span></div>
+  return <div className="ml"><span className="fit" style={font(f)}>{line[1].map(([s, v, t], i) => <span key={`${s}:${v}`} role="button" tabIndex={0} aria-label={verseName(s, v)} data-s={s} data-v={v} className={cn('run', marked.has(`${s}:${v}`) && 'marked', same(now, s, v) && 'now', same(sel, s, v) && 'sel')}>{t}{face === 'text' && i < line[1].length - 1 ? ' ' : ''}</span>)}</span></div>
+})
+const LeafView = memo(function LeafView({ p, glyphs, sel, now, marked }: { p: number; glyphs: Pack; sel: Ref | null; now: Ref | null; marked: Set<string> }) {
+  const leaf = glyphs.pages[p - 1], face = useFace(leaf), text = useQuery({ ...textQuery, enabled: face === 'text' }).data, box = useRef<HTMLDivElement>(null)
+  const lines = face === 'glyph' ? leaf.l : face === 'text' ? text?.pages[p - 1].l : undefined, suras = surasOn(glyphs, p)
+  // عرض السطر في المطبوع ثابت. نملأ عرض الشاشة به، ونقرّب كل سطر إلى الهامش كما في الورق
+  useLayoutEffect(() => {
+    const el = box.current; if (!el || !lines) return
+    const fit = (): void => {
+      const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return
+      const em = Math.min(w / 16.5, h / (Math.max(lines.length, 15) * 1.62) * (matchMedia('(min-width: 64rem)').matches ? 1 : 1.25)); el.style.fontSize = `${em}px`
+      if (p < 3) return
+      const full = em * 16.1
+      el.querySelectorAll<HTMLElement>('.fit').forEach(x => { x.style.transform = ''; x.style.wordSpacing = ''; const n = x.offsetWidth, gaps = (x.textContent ?? '').trim().split(' ').length - 1
+        if (face === 'text' && n < full && n > full * .7 && gaps > 0) x.style.wordSpacing = `${(full - n) / gaps}px`
+        else if (n > full * .93) x.style.transform = `scaleX(${full / n})` })
+    }
+    fit(); if (!('ResizeObserver' in window)) return
+    const o = new ResizeObserver(fit); o.observe(el); return () => o.disconnect()
+  }, [lines, face, p])
+  return <article className="leaf" aria-label={`الصفحة ${ar(p)}`}>
+    <header className="leaf-top"><span>{suras.map(s => SURAS[s - 1]).join('، ')}</span><span>الجزء {ar(juzOf(p))}</span></header>
+    <div ref={box} className={cn('leaf-lines', p < 3 && 'opening')} lang="ar">{lines ? lines.map((l, i) => <LineView key={i} line={l} face={face as 'glyph' | 'text'} f={leaf.f!} sel={sel} now={now} marked={marked} />) : leaf.l.map((_, i) => <div key={i} className="ml"><span className="ghost" /></div>)}</div>
+  </article>
+})
+
+/* ---------- العلامات ---------- */
+export function setMark(s: number, v: number, name = ''): void { void write('marks', { id: `${s}:${v}`, at: Date.now(), ...(name && { name }) }).then(() => toast(name ? `وُضعت علامة «${name}»` : 'وُضعت العلامة')) }
+export const nameMark = (m: Mark): void => ask('اسم العلامة', m.name ?? '', t => void write('marks', { ...m, name: t.trim().slice(0, 60) }), 'مثل: وردي اليومي، أو حفظي')
+function MarkList({ pack, p, open }: { pack: Pack; p: number; open: (s: number, v: number) => void }) {
+  const marks = [...useTable('marks')].sort((a, b) => b.at - a.at), [s, v] = firstOn(pack, p), here = marks.some(m => m.id === `${s}:${v}`)
+  return <><Button look="main" size="wide" icon={Bookmark} disabled={here} onClick={() => setMark(s, v)}>{here ? 'على هذه الصفحة علامة' : `ضع علامة على الصفحة ${ar(p)}`}</Button>
+    {marks.length ? <Group className="mt-4 bg-secondary/60!"><ul>{marks.map(m => { const [ms, mv] = m.id.split(':').map(Number); return <li key={m.id} className="flex items-center"><button type="button" className="row min-h-16 min-w-0 flex-1 px-4 py-2.5 text-start" onClick={() => open(ms, mv)}><span className="block truncate font-semibold">{m.name || verseName(ms, mv)}</span><span className="block text-[.95rem] text-muted-foreground">{m.name && `${verseName(ms, mv)}، `}الصفحة {ar(pageOf(pack, ms, mv))}</span></button>
+      <Button look="plain" size="icon" icon={Pencil} aria-label={`سمّ علامة ${verseName(ms, mv)}`} onClick={() => nameMark(m)} /><Button look="plain" size="icon" icon={Trash2} aria-label={`احذف علامة ${verseName(ms, mv)}`} onClick={() => void erase('marks', m.id).then(() => toast('حُذفت العلامة', { label: 'تراجع', run: () => { toast('رجعت العلامة'); void write('marks', m) } }))} /></li> })}</ul></Group>
+      : <p className="mt-4 px-1 text-muted-foreground">لا علامات بعد. ضع ما تشاء منها، وسمّ كل واحدة: وردك، أو حفظك، أو أين وقفت.</p>}</>
+}
+
+/* ---------- خيارات المصحف ---------- */
+function KeepMushaf() {
+  const kept = useQuery({ queryKey: ['kept'], queryFn: keptFonts }).data ?? 0, [step, tick] = useState(''), off = useRef(false)
+  if (!canKeep()) return null
+  if (kept === 48 && !step) return <Row icon={CircleCheck} title="صفحات المصحف محفوظة" sub="تفتح كلها بلا إنترنت" />
+  const run = (): void => {
+    if (step) { off.current = true; return }
+    off.current = false; tick('يبدأ الحفظ')
+    keepAll(n => tick(`يحفظ ${ar(n)} من ${ar(48)}، اضغط للإيقاف`), () => off.current).then(() => toast(off.current ? 'توقف الحفظ. اضغط مرة ثانية ليكمل من مكانه.' : 'حُفظ المصحف كاملًا'), () => toast('لم يكتمل الحفظ. تأكد من الإنترنت والمساحة، ثم اضغط ليكمل من مكانه.')).finally(() => { tick(''); void qc.invalidateQueries({ queryKey: ['kept'] }) })
+  }
+  return <Row icon={Download} label={step ? undefined : 'احفظ صفحات المصحف كاملة'} title={step || 'احفظ صفحات المصحف كاملة'} sub={step ? undefined : 'نحو ٣٥ ميغابايت، لتفتح بخط المصحف بلا إنترنت'} end={<span />} onClick={run} />
+}
+function Menu({ pack, p }: { pack: Pack; p: number }) {
+  const { reciter } = useStore(player), [s, v] = firstOn(pack, p)
+  return <><Group className="bg-secondary/60!"><Row icon={ListOrdered} title="فهرس السور" onClick={() => go('index')} /><Row icon={BookOpenText} title="الإعراب كلمة كلمة" sub={`من ${verseName(s, v)}`} onClick={() => go(`s-${s}-${v}`)} /><Row icon={Mic} title="القارئ" value={reciter.name} onClick={pickReciter} /><KeepMushaf /></Group>
+    <p className="mt-4 px-1 text-[.95rem] text-muted-foreground">مصحف المدينة، رواية حفص عن عاصم. الصفحات والأسطر كما في المطبوع.</p></>
+}
+
+function Jump({ p, to }: { p: number; to: (n: number) => void }) {
+  const [t, type] = useState(''), n = digits(t)
+  return <form onSubmit={e => { e.preventDefault(); if (n >= 1 && n <= LAST) to(n); else toast('اكتب رقمًا من ١ إلى ٦٠٤') }}>
+    <div className="flex gap-2.5"><input value={t} onChange={e => type(e.target.value)} inputMode="numeric" autoComplete="off" aria-label="رقم الصفحة" placeholder={`من ١ إلى ${ar(LAST)}`} className="min-h-13 min-w-0 flex-1 rounded-2xl bg-secondary px-4 text-[1.1rem] outline-none focus:ring-2 focus:ring-ring" /><Button look="main" type="submit">افتح</Button></div>
+    <h3 className="mt-6 mb-2.5 font-semibold">الأجزاء</h3><div className="grid grid-cols-[repeat(auto-fill,minmax(3.4rem,1fr))] gap-2">{JUZ.map((x, i) => <button key={x} type="button" aria-label={`الجزء ${ar(i + 1)}`} onClick={() => to(x)} className={cn('press min-h-13 rounded-2xl text-[1.1rem]', juzOf(p) === i + 1 ? 'bg-primary font-semibold text-primary-foreground' : 'bg-secondary')}>{ar(i + 1)}</button>)}</div></form>
+}
+
+/* ---------- ما يُفعل بآية ---------- */
+function Panel({ at: [s, v], top, close, tafsir, setTafsir }: { at: Ref; top: boolean; close: () => void; tafsir: boolean; setTafsir: (v: boolean) => void }) {
+  const marks = useTable('marks'), notes = useTable('notes'), mark = marks.find(m => m.id === `${s}:${v}`), noted = notes.some(n => n.ref === `${s}:${v}`), on = useStore(player).key === `p${s}:${v}`
+  const act = (Icon: typeof Play, label: string, run: () => void, lit = false): React.ReactNode => <button type="button" className={cn('press grid flex-1 place-items-center gap-1 rounded-2xl py-2 text-[.88rem]', lit && 'text-gold')} aria-pressed={lit} onClick={run}><Icon className={cn('size-6', lit && Icon === Bookmark && 'fill-current')} aria-hidden />{label}</button>
+  return <section className={cn('ayah-panel glass-thick', top && 'up')} aria-label={`آية ${verseName(s, v)}`}>
+    <div className="flex items-center ps-2"><b className="flex-1 text-[1.1rem]">{verseName(s, v)}</b><Button look="plain" size="icon" icon={X} aria-label="أغلق خيارات الآية" onClick={close} /></div>
+    <div className="flex">{act(Play, on ? 'أوقف' : 'اقرأ من هنا', () => { if (on) stop(); else playOn(s, v) }, on)}{act(ScrollText, 'التفسير', () => setTafsir(!tafsir), tafsir)}{act(BookOpenText, 'الإعراب', () => void openVerse(s, v))}{act(Bookmark, 'علامة', () => { if (mark) void erase('marks', mark.id).then(() => toast('أُزيلت العلامة')); else setMark(s, v) }, !!mark)}{act(StickyNote, 'ملاحظة', () => noteFor(`${s}:${v}`), noted)}</div>
+    {tafsir && <div className="panel-tafsir"><Tafsir key={`${s}:${v}`} s={s} v={v} /></div>}
+  </section>
+}
+
+/** حين يرجع المستخدم إلى صفحة فتحها ثم قلّب، نفتح آخر ما وصل إليه لا أول ما فتحه */
+let left = { hash: '', p: 0 }
+export function Mushaf({ page, ayah }: { page?: number; ayah?: Ref }) {
+  const { data: pack, error } = useGlyphs(), [last] = useSetting('last', ''), [saved] = useSetting('page', 0)
+  if (error) throw error
+  if (!pack) return <div className="px-4 pt-20"><Skeleton /></div>
+  const [ls, lv] = last.split(':').map(Number), hash = route.get().hash, back = route.get().move === 'pop' && left.hash === hash ? left.p : 0
+  const resume = SURAS[ls - 1] ? (saved && holds(pack, saved, ls, lv) ? saved : pageOf(pack, ls, lv)) : 1
+  return <Book pack={pack} start={back || (ayah ? pageOf(pack, ...ayah) : page ?? resume)} ayah={back ? undefined : ayah} />
+}
+function Book({ pack, start, ayah }: { pack: Pack; start: number; ayah?: Ref }) {
+  const [p, turn] = useState(start), [sel, select] = useState<Ref | null>(ayah ?? null), [panel, show] = useState(false), [top, up] = useState(false), [tafsir, setTafsir] = useState(false), box = useRef<HTMLDivElement>(null), cur = useRef(start)
+  const marks = useTable('marks'), marked = useMarked(marks), play = useStore(player), t = play.track, now: Ref | null = t && !t.basmala && !t.w ? [t.s, t.v] : null
+  const to = useCallback((n: number, smooth = false): void => {
+    const x = Math.min(Math.max(n, 1), LAST), el = box.current, glide = smooth && Math.abs(x - cur.current) <= 1
+    if (!glide || !el?.clientWidth) { cur.current = x; turn(x) } // عند الانزلاق يتغير الرقم مع حركة الصفحة نفسها
+    el?.scrollTo?.({ left: -(x - 1) * el.clientWidth, behavior: glide ? 'smooth' : 'instant' })
+  }, [])
+  useLayoutEffect(() => { to(start); const el = box.current; if (!el || !('ResizeObserver' in window)) return; let w = el.clientWidth; const o = new ResizeObserver(() => { if (el.clientWidth !== w) { w = el.clientWidth; to(cur.current) } }); o.observe(el); return () => o.disconnect() }, [])
+  useEffect(() => {
+    left = { hash: route.get().hash, p }
+    const id = setTimeout(() => { const [s, v] = firstOn(pack, p); setSetting('last', `${s}:${v}`); setSetting('page', p) }, 400); return () => clearTimeout(id)
+  }, [p, pack])
+  // نقلب الصفحة مع القارئ إن كان المستخدم واقفًا على الصفحة التي تُتلى
+  const heard = useRef(0), key = now ? `${now[0]}:${now[1]}` : ''
+  useEffect(() => { if (!now || !play.key.startsWith('p')) { heard.current = 0; return } const n = holds(pack, cur.current, ...now) ? cur.current : pageOf(pack, ...now); if (heard.current && n !== heard.current && cur.current === heard.current) to(n, true); heard.current = n }, [key, play.key])
+  useEffect(() => { const f = (e: KeyboardEvent): void => { if (sheet.get()?.open || (e.target as Element).closest?.('input, textarea')) return; if (e.key === 'ArrowLeft') to(cur.current + 1, true); else if (e.key === 'ArrowRight') to(cur.current - 1, true); else if (e.key === 'Escape') { show(false); select(null) } }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [to])
+  const scroll = (): void => { const el = box.current; if (!el?.clientWidth) return; const n = Math.round(Math.abs(el.scrollLeft) / el.clientWidth) + 1; if (n !== cur.current) { cur.current = n; turn(n); show(false); select(null) } }
+  const press = (e: MouseEvent | React.KeyboardEvent): void => {
+    const r = (e.target as Element).closest<HTMLElement>('.run'); if (!r) { show(false); select(null); return }
+    const a: Ref = [+r.dataset.s!, +r.dataset.v!]; if (panel && same(sel, ...a)) { show(false); select(null); return }
+    up(r.getBoundingClientRect().bottom > innerHeight * .5); select(a); show(true)
+  }
+  const open = (s: number, v: number): void => { closeSheet(); to(pageOf(pack, s, v)); select([s, v]) }
+  const title = surasOn(pack, p).map(s => SURAS[s - 1])[0], [fs, fv] = firstOn(pack, p)
+  return <div className="mushaf page"><h1 className="sr-only">المصحف</h1>
+    <header className="mushaf-bar"><LinkButton look="plain" size="icon" icon={ArrowRight} aria-label="الرئيسية" href="#home" />
+      <Button look="plain" size="sm" className="min-w-0 px-2! font-semibold text-foreground!" aria-label="خيارات المصحف" onClick={() => showSheet('المصحف', <Menu pack={pack} p={cur.current} />)}><span className="truncate">{title}</span><ChevronDown className="size-4.5 shrink-0" aria-hidden /></Button>
+      <LinkButton size="sm" className="ms-auto" href={`#s-${sel?.[0] ?? fs}-${sel?.[1] ?? fv}`}>إعراب</LinkButton><LinkButton look="plain" size="icon" icon={Search} aria-label="ابحث عن آية" href="#index" /><Button look="plain" size="icon" icon={BookMarked} aria-label="العلامات" onClick={() => showSheet('العلامات', <MarkList pack={pack} p={cur.current} open={open} />)} /></header>
+    <div ref={box} className="leaves" onScroll={scroll} onClick={press} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(e) } }}>{Array.from({ length: LAST }, (_, i) => <section key={i} aria-hidden={i + 1 !== p} inert={i + 1 !== p || undefined}>{Math.abs(i + 1 - p) < 2 && <LeafView p={i + 1} glyphs={pack} sel={sel} now={now} marked={marked} />}</section>)}</div>
+    <footer className="leaf-foot"><Button look="plain" size="icon" icon={ChevronRight} aria-label="الصفحة السابقة" disabled={p === 1} onClick={() => to(p - 1, true)} />
+      <button type="button" className="press min-h-11 min-w-16 rounded-full px-4 text-[1.05rem] font-semibold" aria-label={`الصفحة ${ar(p)}، اذهب إلى صفحة`} onClick={() => showSheet('اذهب إلى صفحة', <Jump p={p} to={n => { closeSheet(); to(n) }} />)}>{ar(p)}</button>
+      <Button look="plain" size="icon" icon={ChevronLeft} aria-label="الصفحة التالية" disabled={p === LAST} onClick={() => to(p + 1, true)} /></footer>
+    {panel && sel && <Panel at={sel} top={top} close={() => { show(false); select(null) }} tafsir={tafsir} setTafsir={setTafsir} />}
+  </div>
+}
+function useMarked(marks: Mark[]): Set<string> { const k = marks.map(m => m.id).join(), r = useRef<[string, Set<string>]>(['', new Set()]); if (r.current[0] !== k) r.current = [k, new Set(marks.map(m => m.id))]; return r.current[1] }

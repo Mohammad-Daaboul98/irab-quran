@@ -1,5 +1,5 @@
 /** صوت وهمي يسجّل ما طُلب تشغيله، ومخزن Cache وهمي، وشبكة يمكن قطعها */
-export function fakes(w, net, IRAB) {
+export function fakes(w, net, IRAB, PAGES) {
   net.online = true; net.asked = []; net.store = new Map()
   const played = []; w.__audios = []
   class FakeAudio extends w.EventTarget {
@@ -21,6 +21,8 @@ export function fakes(w, net, IRAB) {
   Object.defineProperty(w.navigator, 'onLine', { get: () => net.online })
   w.fetch = async u => {
     if (u === './irab.json') return { ok: true, json: async () => IRAB }
+    if (u === './pages.json') return { ok: true, json: async () => PAGES.glyph }
+    if (u === './r/hafs.json') return { ok: true, json: async () => PAGES.text }
     if (u === './tafsir.json') return { ok: true, json: async () => net.tafsir }
     if (u.includes('api.quran.com')) { if (!net.online) throw new TypeError('offline'); return Response.json(net.api ? net.api(u) : { audio_files: [], pagination: { next_page: null } }) }
     net.asked.push(u); if (!net.online) throw new TypeError('offline')

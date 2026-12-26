@@ -38,4 +38,6 @@ export function plain(s: string, dagger: 'ا' | '' = 'ا'): string {
   return s.replace(/ـ[\u064b-\u0652]*\u0654/g, 'ء').replace(/ـ/g, '').replace(/و\u0670/g, 'ا').replace(/ى\u0670(?=[\u06d6-\u06ed]*[ء-ي])/g, 'ا').replace(/ى\u0670/g, 'ى').replace(/\u0670/g, dagger).replace(/[ٱأإآا]/g, 'ا').replace(/[^ء-غف-يی ]/g, '')
     .replace(/[ىیي]/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/ة/g, 'ه').replace(/ء/g, '').replace(/ا+/g, 'ا').trim()
 }
+/** رقم مكتوب بأرقام عربية أو هندية */
+export const digits = (t: string): number => +t.trim().replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))) || 0
 export const ar = (n: number | string): string => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[+d])
