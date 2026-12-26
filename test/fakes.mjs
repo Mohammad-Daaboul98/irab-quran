@@ -13,6 +13,10 @@ export function fakes(w, net, IRAB) {
   const store = net.store, key = r => (typeof r === 'string' ? r : r.url)
   const c = { match: async r => store.get(key(r))?.clone(), put: async (r, x) => { store.set(key(r), x) }, keys: async () => [...store.keys()].map(url => ({ url })), delete: async r => store.delete(key(r)) }
   w.caches = { open: async () => c }; w.Response = Response
+  // صوت الجهاز: net.voices لغات الأصوات المتاحة، وبدونها لا يوجد صوت عربي
+  w.__said = []
+  w.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; this.volume = 1 } }
+  w.speechSynthesis = { getVoices: () => (net.voices ?? ['en-US']).map(lang => ({ name: 'V ' + lang, lang, localService: true })), addEventListener() {}, resume() {}, cancel() { w.__now = null }, speak(u) { if (!u.volume) return; w.__said.push(u.text); w.__now = u; u.onstart?.() } }
   let n = 0; w.URL.createObjectURL = () => `blob:${++n}`; w.URL.revokeObjectURL = () => {}
   Object.defineProperty(w.navigator, 'onLine', { get: () => net.online })
   w.fetch = async u => {

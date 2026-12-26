@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { Bookmark, BookOpenText, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Download, ListOrdered, Mic, Palette, Play, SquarePen, StickyNote } from 'lucide-react'
+import { AudioLines, Bookmark, BookOpenText, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Download, ListOrdered, Mic, Palette, Play, SquarePen, StickyNote } from 'lucide-react'
 import { memo, startTransition, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
-import { canSave, isSaved, player, playFrom, playVerse, playWord, playWords, saveSura } from './audio.ts'
+import { canSave, isSaved, player, playFrom, playVerse, playWord, playWords, saveSura, stop } from './audio.ts'
 import { Button, Group, Listen, Page, pickReciter, Row, SearchBox, Switch, useStore, ask, Heading } from './components.tsx'
-import { ar, COUNTS, plain, SURAS, type Seg, type Word } from './data.ts'
+import { listenIrab } from './listen.tsx'
+import { ar, COUNTS, plain, SURAS, type Seg, type Sura, type Word } from './data.ts'
 import { uid } from './db.ts'
 import { irabWord, morph, POS_AR, tint } from './irab.ts'
 import { lessonsFor } from './lessons.ts'
@@ -43,7 +44,7 @@ export async function openWord(s: number, v: number, w: number): Promise<void> {
       <p className={`quran-face word-big w t-${tint(word)}`}>{word.text}</p>
       <Button look="soft" size="icon" icon={ChevronLeft} aria-label="الكلمة التالية" onClick={() => step(1)} />
     </div>
-    <div className="my-4 grid grid-cols-2 gap-2.5"><Listen look="main" label="اسمع الكلمة" id={`w${s}:${v}:${w}`} act={() => playWord(s, v, w)} /><Listen label="اسمع الآية" id={`v${s}:${v}`} act={() => playVerse(s, v)} /></div>
+    <div className="my-4 grid grid-cols-2 gap-2.5"><Listen look="main" className="col-span-2" icon={AudioLines} label="اسمع الكلمة وإعرابها" id={`iw${s}:${v}:${w}`} act={() => listenIrab(sura, s, v, w)} /><Listen label="اسمع الكلمة" id={`w${s}:${v}:${w}`} act={() => playWord(s, v, w)} /><Listen label="اسمع الآية" id={`v${s}:${v}`} act={() => playVerse(s, v)} /></div>
     <Irab word={word} at={`${s}:${v}:${w}`} />
     {main.map((g, i) => { const m = morph(g); return m && <p key={i} className="morph text-[.98rem] text-muted-foreground">{main.length > 1 ? `${g.t} (${POS_AR[g.pos] ?? 'كلمة'}): ${m}` : m}</p> })}
     {les.length > 0 && <><h3 className="mt-5 mb-2.5 font-semibold">اشرح لي</h3><div className="flex flex-wrap gap-2">{les.map(l => <Button key={l.id} size="sm" className="chip" onClick={() => go(`l-${l.id}`)}>{l.title}</Button>)}</div></>}
@@ -51,10 +52,10 @@ export async function openWord(s: number, v: number, w: number): Promise<void> {
     <Source /></>)
 }
 export async function openVerse(s: number, v: number): Promise<void> {
-  const words = (await qc.fetchQuery(suraQuery(s)))[v - 1]; if (!words) return
+  const sura = await qc.fetchQuery(suraQuery(s)), words = sura[v - 1]; if (!words) return
   showSheet(`إعراب ${verseName(s, v)}`, <>
     <Verse words={words} s={s} v={v} />
-    <div className="my-4 grid gap-2.5 sm:grid-cols-2"><Listen look="main" label="كلمة كلمة مع الإعراب" id={`ww${s}:${v}`} act={() => playWords(s, v, words.length)} /><Listen label="اسمع الآية" id={`v${s}:${v}`} act={() => playVerse(s, v)} /></div>
+    <div className="my-4 grid grid-cols-2 gap-2.5"><Listen look="main" className="col-span-2" icon={AudioLines} label="اسمع إعراب الآية" id={`iv${s}:${v}`} act={() => listenIrab(sura, s, v)} /><Listen label="كلمة كلمة" id={`ww${s}:${v}`} act={() => playWords(s, v, words.length)} /><Listen label="اسمع الآية" id={`v${s}:${v}`} act={() => playVerse(s, v)} /></div>
     {words.map((w, i) => <section key={i} className="vw -mx-3 rounded-3xl px-3 pt-3" data-ref={`${s}:${v}:${i + 1}`}><div className="flex items-center justify-between"><h3 className="quran-face text-[2rem] leading-[1.9]">{w.text}</h3><Listen iconOnly look="soft" size="icon" label="اسمع" id={`w${s}:${v}:${i + 1}`} act={() => playWord(s, v, i + 1)} /></div><Irab word={w} at={`${s}:${v}:${i + 1}`} /></section>)}
     <Source /></>)
 }
@@ -107,6 +108,11 @@ function SaveSura({ s }: { s: number }) {
 function JumpGrid({ s, at }: { s: number; at: number }) {
   return <div className="grid grid-cols-[repeat(auto-fill,minmax(3.4rem,1fr))] gap-2">{Array.from({ length: COUNTS[s - 1] }, (_, i) => <button key={i} type="button" ref={i + 1 === at ? el => { el?.scrollIntoView({ block: 'center' }) } : undefined} aria-label={`آية ${i + 1}`} onClick={() => go(`s-${s}-${i + 1}`)} className={cn('press min-h-13 rounded-2xl text-[1.1rem]', i + 1 === at ? 'bg-primary font-semibold text-primary-foreground' : 'bg-secondary')}>{ar(i + 1)}</button>)}</div>
 }
+/** سماع السورة مع إعرابها من الآية التي وصل إليها القارئ */
+function IrabRow({ sura, s, v }: { sura?: Sura; s: number; v: number }) {
+  const on = useStore(player).key === `is${s}`
+  return <Row icon={AudioLines} title={on ? 'أوقف سماع الإعراب' : 'اسمع السورة مع إعرابها'} sub={on ? undefined : `من الآية ${ar(v)}: التلاوة، ثم إعراب كل كلمة بصوت الجهاز`} onClick={() => { if (on) stop(); else if (sura) listenIrab(sura, s, v, 0, true) }} />
+}
 export function Reader({ s, at }: { s: number; at: number }) {
   const { data: sura, error } = useSura(s), marks = useTable('marks'), notes = useTable('notes'), [colour, paint] = useSetting('colour', true), { reciter } = useStore(player)
   const [whole, fill] = useState(false), [now, setNow] = useState(at || 1), box = useRef<HTMLDivElement>(null)
@@ -135,7 +141,7 @@ export function Reader({ s, at }: { s: number; at: number }) {
       {s !== 1 && s !== 9 && <p className="quran-face mt-3 text-[1.9rem] leading-[2]">{BASMALA}</p>}
       <div className="mt-4 flex flex-wrap justify-center gap-2.5"><Listen look="main" label="اسمع السورة" icon={Play} id={`s${s}:1`} act={() => playFrom(s, 1)} /><Button look="glass" icon={Mic} aria-label="القارئ" onClick={pickReciter}><span className="max-w-[11rem] truncate">{reciter.name.split('،')[0]}</span></Button></div>
     </header>
-    <Group className="mt-4"><Row icon={Palette} title="لوّن حالات الإعراب" end={<Switch label="لوّن حالات الإعراب" checked={colour} onChange={paint} />} /><SaveSura s={s} /></Group>
+    <Group className="mt-4"><IrabRow sura={sura} s={s} v={now} /><Row icon={Palette} title="لوّن حالات الإعراب" end={<Switch label="لوّن حالات الإعراب" checked={colour} onChange={paint} />} /><SaveSura s={s} /></Group>
     {colour && <Legend className="mt-5 px-2" />}
     <div ref={box} className={cn('reader mt-4 rounded-[2rem] bg-card px-4', !colour && 'plainink')} data-s={s}>{sura?.slice(0, whole ? undefined : Math.max(at + 8, 16)).map((w, i) => <VerseCard key={i} words={w} s={s} v={i + 1} marked={marked.has(`${s}:${i + 1}`)} notes={noted.get(`${s}:${i + 1}`) ?? 0} />)}</div>
     <Heading className="sr-only">التنقل بين السور</Heading>

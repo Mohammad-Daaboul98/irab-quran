@@ -7,6 +7,7 @@ import { ar, COUNTS, SURAS } from './data.ts'
 import { durable, exportAll, importAll, uid, type Example } from './db.ts'
 import { InstallRow } from './install.tsx'
 import { Parts } from './learn.tsx'
+import { VoiceRows } from './listen.tsx'
 import { noteFor, Verse, verseName } from './mushaf.tsx'
 import { erase, qc, useSetting, useSura, useTable, write } from './query.ts'
 import { closeSheet, cn, showSheet, toast } from './ui.ts'
@@ -72,7 +73,7 @@ export function Settings() {
       <Block title="حجم خط القرآن"><div className="flex items-center gap-4"><Type className="size-4" aria-hidden /><input id="sz" type="range" min=".8" max="1.6" step=".1" value={size} aria-label="حجم خط القرآن" onChange={e => setSize(+e.target.value)} className="h-11 flex-1 accent-primary" /><Type className="size-7" aria-hidden /></div>{sample && <Verse words={sample} s={112} v={1} />}</Block>
       <Block title="الزجاج"><Segmented label="الزجاج" value={glass} options={[['auto', 'تلقائي'], ['on', 'شفاف'], ['off', 'سادة']]} onChange={setGlass} /></Block></Group>
     <Heading>الصوت</Heading>
-    <Group><Row icon={Volume2} title="القارئ" label="القارئ" value={reciter.name} onClick={pickReciter} /><Row title="نغمة الصح والخطأ" sub="نغمة قصيرة بعد كل جواب في التمارين" end={<Switch label="نغمة الصح والخطأ" checked={tones} onChange={setTones} />} />
+    <Group><Row icon={Volume2} title="القارئ" label="القارئ" value={reciter.name} onClick={pickReciter} /><VoiceRows /><Row title="نغمة الصح والخطأ" sub="نغمة قصيرة بعد كل جواب في التمارين" end={<Switch label="نغمة الصح والخطأ" checked={tones} onChange={setTones} />} />
       {kept.map(k => <Row key={`${k.r.id}:${k.s}`} className="flex-wrap" title={`${SURAS[k.s - 1]}، ${k.r.name}`} sub={`${k.n < COUNTS[k.s - 1] ? 'غير مكتملة، ' : 'محفوظة، '}${ar(k.mb.toFixed(1))} ميغابايت`} end={<Confirm label="احذف الصوت" sure="اضغط مرة ثانية للحذف" act={() => void dropSaved(k.r, k.s).then(() => qc.invalidateQueries({ queryKey: ['saved'] }))} />} />)}</Group>
     {!kept.length && <p className="mt-2 px-4 text-[.95rem] text-muted-foreground">{canSave() ? 'لتسمع سورة بلا إنترنت: افتحها من المصحف واضغط «احفظ صوت السورة».' : 'حفظ الصوت على الجهاز غير متاح في هذه النسخة، والاستماع يحتاج إلى إنترنت.'}</p>}
     <Heading>بياناتك</Heading>

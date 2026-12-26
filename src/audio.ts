@@ -1,7 +1,8 @@
-import { ar, COUNTS, SURAS } from './data.ts'
+import { ar, COUNTS, SURAS, type Sura } from './data.ts'
 import { setting } from './db.ts'
 import { qc, setSetting } from './query.ts'
 import { createStore, toast } from './ui.ts'
+import { hush, initVoice, primeVoice, speak, wordParts } from './voice.ts'
 /** التلاوات تأتي من الإنترنت من Quran Foundation. لا يُحفظ منها شيء على الجهاز إلا سورة طلب المستخدم حفظها */
 export interface Reciter { id: number; name: string; base: string }
 const Q = 'https://verses.quran.com/', M = 'https://mirrors.quranicaudio.com/everyayah/'
@@ -22,7 +23,8 @@ const p3 = (n: number): string => String(n).padStart(3, '0')
 export const verseUrl = (r: Reciter, s: number, v: number): string => `${r.base}${p3(s)}${p3(v)}.mp3`
 /** الملفات مرقّمة بترتيب الكلمة في الآية. لا نستعمل audio_url من الواجهة القديمة لأنها تعدّ علامات الوقف كلمات */
 export const wordUrl = (s: number, v: number, w: number): string => `https://audio.qurancdn.com/wbw/${p3(s)}_${p3(v)}_${p3(w)}.mp3`
-export interface Track { url: string; s: number; v: number; w?: number; basmala?: boolean }
+/** text جملة شرح يقولها صوت الجهاز. head أول مقطع لكلمة أو آية، ومنه يعمل زرا السابق والتالي في سماع الإعراب */
+export interface Track { url: string; s: number; v: number; w?: number; basmala?: boolean; text?: string; head?: boolean }
 /** ملفات الآية الأولى لا تبدأ بالبسملة، فتُسمع قبلها من ملف أول الفاتحة. الفاتحة بسملتها آية، والتوبة بلا بسملة */
 export function verseTracks(r: Reciter, s: number, from: number, to: number): Track[] {
   const out: Track[] = from === 1 && s !== 1 && s !== 9 ? [{ url: verseUrl(r, 1, 1), s, v: 1, basmala: true }] : []
@@ -31,9 +33,12 @@ export function verseTracks(r: Reciter, s: number, from: number, to: number): Tr
 }
 export const wordTracks = (s: number, v: number, count: number): Track[] => Array.from({ length: count }, (_, i) => ({ url: wordUrl(s, v, i + 1), s, v, w: i + 1 }))
 
+/** كل كلمة بصوت القارئ، ثم إعرابها بصوت الجهاز. الكلمات القرآنية داخل الشرح من التسجيل أيضًا */
+export const irabTracks = (sura: Sura, s: number, v: number, from: number, to: number): Track[] => Array.from({ length: to - from + 1 }, (_, i) => from + i).flatMap(w => [{ url: wordUrl(s, v, w), s, v, w, head: true }, ...wordParts(sura, s, v, w).map((p): Track => ('text' in p ? { url: '', text: p.text, s, v, w } : { url: wordUrl(s, ...p.word), s, v, w }))])
+
 let reciter = RECITERS[0], el: HTMLAudioElement | null = null, ahead: HTMLAudioElement | null = null
-let list: Track[] = [], at = 0, key = '', turn = 0, blob = '', repeat = false, rate = 1, timing: Map<number, number[][]> | null = null
-export async function initAudio(): Promise<void> { const id = await setting('reciter', 6); reciter = RECITERS.find(r => r.id === id) ?? RECITERS[0]; changed() }
+let list: Track[] = [], at = 0, key = '', turn = 0, blob = '', repeat = false, rate = 1, talking = false, deaf = false, timing: Map<number, number[][]> | null = null
+export async function initAudio(): Promise<void> { const id = await setting('reciter', 6); reciter = RECITERS.find(r => r.id === id) ?? RECITERS[0]; initVoice(await setting('voice', '')); changed() }
 
 /* ---------- مواضع الكلمات داخل تلاوة الآية ---------- */
 /** لكل آية: [أول كلمة، آخر كلمة، البداية، النهاية] بالميلي ثانية. بلا إنترنت لا يظهر تتبع الكلمات والصوت يعمل */
@@ -54,8 +59,17 @@ export const wordAt = (seg: number[][] | undefined, ms: number): [number, number
 /* ---------- التشغيل ---------- */
 /** ما تعرضه الأزرار والمشغّل */
 export interface Playing { key: string; track: Track | null; on: boolean; repeat: boolean; rate: number; prev: boolean; next: boolean; reciter: Reciter }
-const snap = (): Playing => ({ key, track: list[at] ?? null, on: !!el && !el.paused, repeat, rate, prev: at > 0, next: at + 1 < list.length, reciter })
+const irabMode = (): boolean => key.startsWith('i')
+/** موضع المقطع التالي أو السابق. في سماع الإعراب ننتقل كلمة كلمة لا جملة جملة */
+function near(d: number): number {
+  let n = at + d
+  if (irabMode()) { if (d < 0) while (n > 0 && !list[n]?.head) n--; else while (n < list.length && !list[n]?.head) n++; if (d < 0 && !list[at]?.head) { n--; while (n > 0 && !list[n]?.head) n-- } }
+  return n >= 0 && n < list.length ? n : -1
+}
+const snap = (): Playing => ({ key, track: list[at] ?? null, on: talking || (!!el && !el.paused), repeat, rate, prev: near(-1) >= 0, next: near(1) >= 0, reciter })
 export const player = createStore<Playing>(snap())
+/** المشغّل الصغير يظهر للتلاوات ولسماع الإعراب، لا لكلمة واحدة */
+export const showsBar = (p: Playing): boolean => !!p.track && (!p.track.w || p.key.startsWith('i'))
 const changed = (): void => player.set(snap())
 const clearMarks = (c: string): void => document.querySelectorAll(`.${c}`).forEach(x => x.classList.remove(c))
 let said = ''
@@ -76,7 +90,7 @@ function follow(me: number): void {
 function sound(): HTMLAudioElement {
   if (el) return el
   el = new Audio(); el.preload = 'auto'
-  el.addEventListener('ended', () => { if (repeat && !list[at]?.basmala && list[at] && !list[at].w) void load(at); else if (at + 1 < list.length) void load(at + 1); else stop() })
+  el.addEventListener('ended', () => { if (talking || !list.length) return; if (repeat && !list[at]?.basmala && list[at] && !list[at].w) void load(at); else if (at + 1 < list.length) void load(at + 1); else stop() })
   el.addEventListener('play', () => { changed(); follow(turn) })
   el.addEventListener('pause', changed)
   return el
@@ -85,49 +99,86 @@ const fail = (): void => { stop(); toast(navigator.onLine === false ? 'التل�
 /** في المصدر كلمات قليلة بلا ملف صوت، فنتجاوزها. فشل كلمتين متتاليتين يعني أن الشبكة هي المشكلة */
 let missed = -9
 const broken = (): void => {
+  if (irabMode()) {
+    // الشرح يعمل بلا إنترنت، فنكمله وحده وننبّه مرة واحدة
+    if (!deaf) { deaf = true; toast(navigator.onLine === false ? 'صوت القارئ يحتاج إلى إنترنت، فتسمع الشرح وحده.' : 'صوت القارئ لم يصل، فتسمع الشرح وحده.') }
+    if (at + 1 < list.length) void load(at + 1); else stop()
+    return
+  }
   if (!list[at]?.w || navigator.onLine === false || missed === at - 1) { fail(); return }
   missed = at
   if (at + 1 < list.length) void load(at + 1); else { stop(); toast('ملف صوت هذه الكلمة غير متاح في المصدر. اسمعها من الآية كاملة.') }
 }
+/** ماذا نفعل حين لا يقدر الجهاز على الكلام بالعربية */
+let mute = (): void => undefined
+export const onMute = (f: () => void): void => { mute = f }
+/** يبرز الآية والكلمة المسموعة على الشاشة ويحدّث المشغّل */
+function mark(t: Track, i: number): void {
+  const old = document.querySelector('.playing')
+  said = ''; clearMarks('say')
+  if (t.w) say(t, t.w, t.w)
+  const box = t.basmala || (t.w && !key.startsWith('is')) ? null : document.querySelector(`.reader[data-s="${t.s}"] #v${t.v}`)
+  if (box !== old) clearMarks('playing')
+  if (box && box !== old) { box.classList.add('playing'); if (list.length > 1 && !document.querySelector('.sheet')) box.scrollIntoView({ block: 'center', behavior: smooth() }) }
+  changed(); if (!t.text || !i) describe(t)
+}
+/** يجهّز ملف الصوت التالي قبل وقته، فلا ينقطع السماع */
+function warm(i: number): void { const next = list.slice(i + 1, i + 6).find(x => x.url); if (next && ahead?.src !== next.url) { ahead ??= new Audio(); ahead.preload = 'auto'; ahead.src = next.url } }
 async function load(i: number): Promise<void> {
   const me = ++turn, a = sound(), t = list[i]; at = i
+  if (talking) { talking = false; hush() }
+  if (t.text) {
+    a.onerror = null; a.pause(); talking = true; mark(t, i); warm(i)
+    speak(t.text, rate, ok => {
+      if (me !== turn) return
+      talking = false
+      if (!ok) { stop(); mute() } else if (at + 1 < list.length) void load(at + 1); else stop()
+    })
+    return
+  }
   let src = t.url
   if (!t.w) { const hit = await cached(t.url); if (me !== turn) return; if (hit) src = URL.createObjectURL(hit) }
   if (blob) URL.revokeObjectURL(blob)
   blob = src.startsWith('blob:') ? src : ''
   a.onerror = () => { if (me === turn) broken() }
   a.src = src; a.defaultPlaybackRate = rate; a.playbackRate = rate
-  said = ''; clearMarks('say'); clearMarks('playing')
-  if (t.w) say(t, t.w, t.w)
-  else if (!t.basmala) { const box = document.querySelector(`.reader[data-s="${t.s}"] #v${t.v}`); if (box) { box.classList.add('playing'); if (list.length > 1 && !document.querySelector('.sheet')) box.scrollIntoView({ block: 'center', behavior: smooth() }) } }
-  const next = list[i + 1]
-  if (next && !blob) { ahead ??= new Audio(); ahead.preload = 'auto'; ahead.src = next.url }
-  changed(); describe(t)
+  mark(t, i)
+  if (!blob) warm(i)
   try { await a.play() } catch (e) { if (me === turn && (e as Error).name === 'NotAllowedError') changed(); else if (me === turn && (e as Error).name !== 'AbortError') broken() }
 }
 export function play(tracks: Track[], id: string): void {
   if (!tracks.length) return
-  list = tracks; key = id; repeat = false; missed = -9; timing = null
+  list = tracks; key = id; repeat = false; missed = -9; deaf = false; timing = null
   const s = tracks[0].s
   if (!tracks[0].w && navigator.onLine !== false) getTimings(reciter.id, s).then(t => { if (key === id && list[0]?.s === s) timing = t }, () => undefined)
   void load(0)
 }
-export function stop(): void { turn++; list = []; key = ''; said = ''; timing = null; if (el) { el.onerror = null; el.pause(); el.removeAttribute('src') } if (blob) { URL.revokeObjectURL(blob); blob = '' } clearMarks('say'); clearMarks('playing'); changed() }
-export const toggle = (): void => { if (!el) return; if (el.paused) void el.play().catch(fail); else el.pause() }
-export const jump = (d: number): void => { const n = at + d; if (n >= 0 && n < list.length) void load(n) }
+export function stop(): void { turn++; if (talking) hush(); talking = false; list = []; key = ''; said = ''; timing = null; if (el) { el.onerror = null; el.pause(); el.removeAttribute('src') } if (blob) { URL.revokeObjectURL(blob); blob = '' } clearMarks('say'); clearMarks('playing'); changed() }
+export const toggle = (): void => {
+  // إيقاف الكلام المؤقت لا يعمل على كل الهواتف، فنسكته ونعيد الجملة عند المتابعة
+  if (list[at]?.text) { if (talking) { turn++; talking = false; hush(); changed() } else void load(at); return }
+  if (!el) return; if (el.paused) void el.play().catch(fail); else el.pause() }
+export const jump = (d: number): void => { const n = near(d); if (n >= 0) void load(n) }
 export const playVerse = (s: number, v: number): void => play([{ url: verseUrl(reciter, s, v), s, v }], `v${s}:${v}`)
 export const playFrom = (s: number, v: number): void => play(verseTracks(reciter, s, v, COUNTS[s - 1]), `s${s}:${v}`)
 export const playWord = (s: number, v: number, w: number): void => play([{ url: wordUrl(s, v, w), s, v, w }], `w${s}:${v}:${w}`)
 export const playWords = (s: number, v: number, n: number): void => play(wordTracks(s, v, n), `ww${s}:${v}`)
+/** سماع الإعراب: كلمة، أو آية كاملة، أو من آية إلى آخر السورة مع تلاوة كل آية قبل إعرابها */
+export function playIrab(sura: Sura, s: number, v: number, w = 0, rest = false): void {
+  primeVoice()
+  if (!rest) { play(w ? irabTracks(sura, s, v, w, w) : irabTracks(sura, s, v, 1, sura[v - 1].length), w ? `iw${s}:${v}:${w}` : `iv${s}:${v}`); return }
+  play(verseTracks(reciter, s, v, COUNTS[s - 1]).flatMap(t => (t.basmala ? [{ ...t, head: true }] : [{ ...t, head: true }, ...irabTracks(sura, s, t.v, 1, sura[t.v - 1].length)])), `is${s}`)
+}
 export const setRepeat = (v: boolean): void => { repeat = v; changed() }
 export const setRate = (v: number): void => { rate = v; if (el) { el.defaultPlaybackRate = v; el.playbackRate = v } changed() }
 export function setReciter(id: number): void {
   reciter = RECITERS.find(r => r.id === id) ?? RECITERS[0]; setSetting('reciter', reciter.id)
+  if (irabMode()) { for (const t of list) if (!t.w) t.url = verseUrl(reciter, t.s, t.basmala ? 1 : t.v); if (list[0]?.basmala) list[0].url = verseUrl(reciter, 1, 1); timing = null; changed(); return }
   if (list.length && !list[at].w) { const { s, v } = list[at], k = key; if (k.startsWith('s')) play(verseTracks(reciter, s, v, COUNTS[s - 1]), k); else playVerse(s, v) } else changed()
 }
 function describe(t: Track): void {
   if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined') return
-  navigator.mediaSession.metadata = new MediaMetadata({ title: `${SURAS[t.s - 1]} ${ar(t.v)}`, artist: t.w ? 'كلمة كلمة' : reciter.name, album: 'إعراب' })
+  navigator.mediaSession.metadata = new MediaMetadata({ title: `${SURAS[t.s - 1]} ${ar(t.v)}`, artist: irabMode() ? 'سماع الإعراب' : t.w ? 'كلمة كلمة' : reciter.name, album: 'إعراب' })
   const on = (n: MediaSessionAction, f: () => void): void => { try { navigator.mediaSession.setActionHandler(n, f) } catch { /* غير مدعوم هنا */ } }
   on('play', toggle); on('pause', toggle); on('previoustrack', () => jump(-1)); on('nexttrack', () => jump(1)); on('stop', stop)
 }

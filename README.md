@@ -47,6 +47,7 @@ location /assets/ { add_header Cache-Control "public, max-age=31536000, immutabl
 - كلمات قليلة بلا ملف في المصدر، والتطبيق يتجاوزها وينبّه.
 - البسملة تُشغّل من أول الفاتحة قبل كل سورة إلا الفاتحة والتوبة.
 - «احفظ صوت السورة» يضع ملفاتها في Cache Storage على جهاز المستخدم. لا يعمل ذلك في نسخة الملف الواحد.
+- سماع الإعراب (`src/voice.ts` و`src/listen.tsx`): القارئ يقول الكلمة، ثم يشرحها صوت الجهاز (Web Speech API)، وهو صوت آلي وليس صوت شيخ. صوت الجهاز لا ينطق كلمات القرآن: حين يذكر الشرح كلمة من الآية تُسمع من تسجيل القارئ. يفضّل التطبيق صوتًا مثبّتًا على الجهاز لأنه يعمل بلا إنترنت، وإن لم يجد صوتًا عربيًا يقول ذلك ويشرح كيف يُضاف.
 - شروط Quran Foundation تطلب ذكر المصدر والقارئ، وتمنع إعادة استضافة الملفات. EveryAyah لا يذكر رخصة مكتوبة. راجع ذلك قبل أي استعمال غير شخصي.
 
 ## داخل Flutter
@@ -58,6 +59,7 @@ dependencies:
   flutter_inappwebview: ^6.1.5
   path_provider: ^2.1.5
   share_plus: ^10.1.4
+  flutter_tts: ^4.2.5
 flutter:
   assets:
     - assets/irab/
@@ -68,6 +70,7 @@ flutter:
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -88,6 +91,23 @@ class IrabPage extends StatefulWidget {
 
 class _IrabPageState extends State<IrabPage> {
   InAppWebViewController? web;
+  final tts = FlutterTts();
+
+  /// WebView في Android لا يعرف الكلام، فيتكلم التطبيق بدلًا منه. شرح الإعراب يصمت بدون هذه الدوال الثلاث
+  void addVoice(InAppWebViewController c) {
+    c.addJavaScriptHandler(handlerName: 'canSpeak', callback: (_) async {
+      if (await tts.isLanguageAvailable('ar') != true) return false;
+      await tts.setLanguage('ar');
+      await tts.awaitSpeakCompletion(true);
+      return true;
+    });
+    c.addJavaScriptHandler(handlerName: 'speak', callback: (args) async {
+      // السرعة العادية في flutter_tts هي 0.5
+      await tts.setSpeechRate((args[1] as num).toDouble() * 0.5);
+      return await tts.speak(args[0] as String) == 1;
+    });
+    c.addJavaScriptHandler(handlerName: 'stopSpeaking', callback: (_) => tts.stop());
+  }
 
   @override
   Widget build(BuildContext context) => PopScope(
@@ -108,6 +128,7 @@ class _IrabPageState extends State<IrabPage> {
               initialSettings: InAppWebViewSettings(domStorageEnabled: true, databaseEnabled: true, mediaPlaybackRequiresUserGesture: false, allowsInlineMediaPlayback: true),
               onWebViewCreated: (c) {
                 web = c;
+                addVoice(c);
                 c.addJavaScriptHandler(
                   handlerName: 'saveBackup',
                   callback: (args) async {
@@ -127,7 +148,7 @@ class _IrabPageState extends State<IrabPage> {
 
 على Android اسمح بالاتصال غير المشفّر للعنوان `localhost` فقط عبر `network_security_config`. على iOS أضف `NSAllowsLocalNetworking` تحت `NSAppTransportSecurity`.
 
-إعدادا `mediaPlaybackRequiresUserGesture` و`allowsInlineMediaPlayback` حتى تنتقل التلاوة من آية إلى آية وحدها. أضف إذن `INTERNET` في Android للتلاوات.
+إعدادا `mediaPlaybackRequiresUserGesture` و`allowsInlineMediaPlayback` حتى تنتقل التلاوة من آية إلى آية وحدها. أضف إذن `INTERNET` في Android للتلاوات، وفي `AndroidManifest.xml` عنصر `<queries>` فيه `<intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>` لصوت الشرح.
 
 هذا المثال لم يُجرَّب على جهاز بعد.
 
