@@ -40,7 +40,7 @@ const LeafView = memo(function LeafView({ p, glyphs, sel, now, marked }: { p: nu
     const el = box.current; if (!el || !lines) return
     const fit = (): void => {
       const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return
-      const em = Math.min(w / 16.5, h / (Math.max(lines.length, 15) * 1.5) * (matchMedia('(min-width: 64rem)').matches ? 1 : 1.25)); el.style.fontSize = `${em}px`
+      const em = Math.min(w / (p < 3 ? 14.2 : 16.5), h / (Math.max(lines.length, 15) * 1.5) * (matchMedia('(min-width: 64rem)').matches ? 1 : 1.25)); el.style.fontSize = `${em}px`
       const row = el.querySelector('.ml:has(.fit)')?.clientHeight; if (row) el.style.setProperty('--row', `${row}px`) // التظليل بارتفاع السطر تمامًا
       if (p < 3) return
       const full = em * 16.1

@@ -51,8 +51,9 @@ button.w { font: inherit; line-height: 1.95 } button.w:active { background-color
 .points li { position: relative; padding-inline-start: 1.4rem } .points li::before { content: ''; position: absolute; inset-inline-start: 0; top: .6em; width: .55rem; height: .55rem; border: 1.5px solid var(--gold); transform: rotate(45deg) }
 .tafsir { font-size: 1.12rem; line-height: 2; font-family: 'IBM Plex Sans Arabic', 'Amiri Quran', serif }
 /* صفحة المصحف: ١٥ سطرًا بعرض ثابت كما في المطبوع، وحجم الخط يُحسب من مساحة الشاشة */
+input[type=search]::-webkit-search-cancel-button { display: none }
 main.leafy, main.leafy.with-player { padding-bottom: 0 }
-.mushaf { --foot: env(safe-area-inset-bottom); position: relative; display: flex; flex-direction: column; height: 100dvh; padding-bottom: calc(var(--foot) * .5) } .with-player .mushaf { padding-bottom: calc(4.9rem + var(--foot) * .6) }
+.mushaf { background: light-dark(#fdfbf1, transparent); --background: light-dark(#fdfbf1, #06100d); --foot: env(safe-area-inset-bottom); position: relative; display: flex; flex-direction: column; height: 100dvh; padding-bottom: calc(var(--foot) * .5) } .with-player .mushaf { padding-bottom: calc(4.9rem + var(--foot) * .6) }
 .mushaf-bar { display: flex; align-items: center; gap: .15rem; padding: calc(env(safe-area-inset-top) + .3rem) .5rem 0 }
 .leaves { flex: 1; min-height: 0; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; outline: 0 } .leaves::-webkit-scrollbar { display: none }
 .leaves > section { flex: 0 0 100%; min-width: 0; scroll-snap-align: center; scroll-snap-stop: always }
