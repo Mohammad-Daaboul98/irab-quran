@@ -46,7 +46,7 @@ const LeafView = memo(function LeafView({ p, r, glyphs, sel, now, marked }: { p:
       const row = el.querySelector('.ml:has(.fit)')?.clientHeight; if (row) el.style.setProperty('--row', `${row}px`) // التظليل بارتفاع السطر تمامًا
       if (p < 3) return
       const full = em * 16.1
-      el.querySelectorAll<HTMLElement>('.fit').forEach(x => { x.style.transform = ''; x.style.wordSpacing = ''; const n = x.offsetWidth, gaps = (x.textContent ?? '').trim().split(' ').length - 1
+      el.querySelectorAll<HTMLElement>('.fit').forEach(x => { x.style.transform = ''; x.style.wordSpacing = ''; const n = x.offsetWidth, gaps = (x.textContent ?? '').trim().split(/[ \u00a0]/).length - 1
         if (face === 'text' && n < full && n > full * .7 && gaps > 0) x.style.wordSpacing = `${(full - n) / gaps}px`
         else if (n > full * .93) x.style.transform = `scaleX(${full / n})` })
     }
