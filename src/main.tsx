@@ -13,7 +13,7 @@ import { Button, Group, LinkButton, Listen, Page, pickReciter, Row, Segmented, S
 import { ar, COUNTS, SURAS } from './data.ts'
 import { durable, openDb, setting } from './db.ts'
 import { Exam } from './exam.tsx'
-import { InstallCard, watchInstall } from './install.tsx'
+import { InstallCard, onPhone, watchInstall } from './install.tsx'
 import { LessonList, LessonPage, Practice, useDue } from './learn.tsx'
 import { Mushaf } from './leaf.tsx'
 import { LAST } from './pages.ts'
@@ -27,6 +27,7 @@ function Home() {
   const [name] = useSetting('name', ''), [last] = useSetting('last', ''), [hidden, hide] = useSetting('noinstall', false), wait = useDue(), done = new Set(useTable('progress').map(p => p.id)), next = LESSONS.find(l => !done.has(l.id))
   const [s, v] = DAILY[new Date().getDate() - 1] ?? [1, 5], words = useSura(s).data?.[v - 1], [w, focus] = useState(1), [ls, lv] = last.split(':').map(Number)
   return <Page title={name ? `أهلًا ${name}` : 'إعراب'} logo ready={!!words} className="home" actions={<LinkButton look="glass" size="icon" icon={Settings2} aria-label="الإعدادات" href="#settings" />}>
+    {!hidden && onPhone() && <div className="mb-4"><InstallCard onHide={() => hide(true)} /></div>}
     {words && <section className="hero night lines overflow-hidden rounded-[2rem] px-5 pt-5 pb-4">
       <p className="text-muted-foreground">آية اليوم، {verseName(s, v)}</p>
       <Verse words={words} s={s} v={v} focus={w} onWord={focus} className="hero-verse my-2" />
@@ -35,7 +36,7 @@ function Home() {
       <p className="source text-[.92rem] text-muted-foreground">مصدر الإعراب: {SOURCE}</p>
       <div className="mt-3 grid grid-cols-2 gap-2.5"><Listen look="main" label="اسمع الآية" icon={Play} id={`v${s}:${v}`} act={() => playVerse(s, v)} /><Button look="glass" onClick={() => void openVerse(s, v)}>إعراب الآية</Button></div>
     </section>}
-    {!hidden && <InstallCard onHide={() => hide(true)} />}
+    {!hidden && !onPhone() && <InstallCard onHide={() => hide(true)} />}
     <Group className="mt-4">
       {SURAS[ls - 1] ? <Row href="#mushaf" icon={BookOpenText} title="تابع القراءة" sub={`${verseName(ls, lv)} من ${ar(COUNTS[ls - 1])}`} /> : <Row href="#mushaf" icon={BookOpenText} title="افتح المصحف" sub="صفحات المصحف كما في المطبوع" />}
       {next ? <Row href={`#l-${next.id}`} icon={GraduationCap} title={done.size ? 'الدرس التالي' : 'ابدأ أول درس'} sub={`${next.title}، ${ar(done.size)} من ${ar(LESSONS.length)} منجزة`} /> : <Row href="#lessons" icon={GraduationCap} title="أنهيت كل الدروس" sub="ارجع إلى أي درس متى شئت" />}
