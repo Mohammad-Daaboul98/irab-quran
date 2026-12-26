@@ -1,0 +1,77 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import vm from 'node:vm'
+import { boot } from './app.mjs'
+const pause = ms => new Promise(r => setTimeout(r, ms))
+test('الرئيسية تعرض آية وإعرابها', async () => { const a = await boot(); await a.until(() => a.$('.hero .line')); assert.ok(a.$$('.hero .w').length > 0); assert.ok(a.$('.hero .line').textContent.length > 5); a.$$('.hero .quran .w').at(-1).click(); await pause(20); assert.ok(a.$('.hero .line')); assert.deepEqual(a.errors, []); a.close() })
+test('المصحف: ضغط كلمة يفتح إعرابها ومصدره، ثم الدرس', async () => {
+  const a = await boot(); await a.go('s-1', '#v7'); assert.equal(a.$$('.verse').length, 7)
+  a.$('#v2 .w').click(); await a.until(() => a.$('.sheet .line'))
+  assert.match(a.$('.sheet').textContent, /مبتدأ، مرفوع وعلامة رفعه الضمة/); assert.match(a.$('.sheet .source').textContent, /Quranic Treebank/)
+  a.btn('الكلمة التالية').click(); await a.until(() => /الكلمة ٢/.test(a.$('.sheet').textContent))
+  a.$('.sheet .chip').click(); await a.until(() => a.$('.article h1')); await a.until(() => !a.$('.sheet')); assert.deepEqual(a.errors, []); a.close()
+})
+test('كل الدروس تُفتح، ولكل سؤال جواب واحد، ولكل درس أمثلة قرآنية', async () => {
+  const src = readFileSync(new URL('../src/lessons.txt', import.meta.url), 'utf8')
+  for (const q of src.split('\n').filter(l => l.startsWith('?'))) { const o = q.split('//')[0].split('|').slice(1).map(x => x.trim()); assert.equal(o.filter(x => x.startsWith('*')).length, 1, q); assert.equal(new Set(o.map(x => x.replace('*', ''))).size, o.length, q); assert.ok(q.includes('//'), q) }
+  const ids = src.split('\n').filter(l => l.startsWith('#')).map(l => l.slice(1).split('|').map(x => x.trim())); assert.equal(ids.length, 44)
+  const a = await boot()
+  for (const [id, , title, find] of ids) { await a.go('l-' + id, '.article'); await a.until(() => a.$('.article h1').textContent === title); await a.until(() => !/يجهّز/.test(a.$('.article').textContent), id); assert.ok(a.$('.quiz h3'), id); if (find !== 'any') assert.ok(a.$$('.qx').length >= 3, `${id} ${a.$$('.qx').length}`) }
+  assert.deepEqual(a.errors, []); a.close()
+})
+test('الدرس يحفظ النتيجة، والخطأ يدخل المراجعة ويبقى بعد إعادة الفتح', async () => {
+  const a = await boot(); await a.go('l-fail', '.quiz h3'); let n = 0
+  while (!a.$('.result')) { const src = a.$$('.opt'); src[0].click(); n++; const b = await a.until(() => a.$('.answer .main')); b.click(); await a.until(() => !a.$('.answer') ) }
+  assert.ok(n >= 3); await pause(80); a.close()
+  const b = await boot({ idb: a.idb }); await b.go('lessons', '.lessons .done'); assert.match(b.$('.lead').textContent, /أنهيت ١/)
+  await b.go('quiz', '.check'); assert.match((await b.until(() => b.$('.review'))).textContent, /للمراجعة/); b.btn('ابدأ المراجعة').click(); await b.until(() => b.$('.quiz h3')); assert.deepEqual(b.errors, []); b.close()
+})
+test('التمرين: الأنواع الخمسة تعمل حتى النتيجة', async () => {
+  const a = await boot(); let order = 0
+  for (let k = 0; k < 4; k++) {
+    await a.go('home', '.home'); await a.go('quiz', '.check'); a.btn('ابدأ ١٠ أسئلة').click(); await a.until(() => a.$('.quiz h3'))
+    for (let i = 0; i < 10; i++) { assert.match(a.$('.count').textContent, /من ١٠/); if (a.$('.build')) { order++; for (const o of a.$$('.opt')) { o.click(); await pause(5) } } else a.$$('.opt')[i % 3].click(); const c = a.$('.count').textContent; (await a.until(() => a.$('.answer .main'))).click(); await a.until(() => a.$('.count')?.textContent !== c) }
+    assert.ok(a.$('.score'))
+  }
+  assert.ok(order >= 4); assert.deepEqual(a.errors, []); a.close()
+})
+test('ملاحظة وعلامة ومثال واسم، ونسخة احتياطية واستعادة على جهاز ثانٍ', async () => {
+  const a = await boot(); await a.go('s-112', '#v4')
+  a.btn('ملاحظة', a.$('#v1')).click(); await a.until(() => a.$('.sheet textarea')); a.type(a.$('.sheet textarea'), 'ملاحظتي <b>'); await pause(20); a.btn('حفظ').click(); await a.until(() => a.btn('ملاحظات (١)'))
+  a.btn('علامة', a.$('#v2')).click(); await a.until(() => a.$('#v2 [aria-pressed=true]'))
+  await a.go('book-examples', '.tabs'); (await a.until(() => a.btn('مثال جديد'))).click(); const t = await a.until(() => a.$('.sheet input')); a.type(t, 'قرأ الطالب'); await a.until(() => a.$$('.sheet textarea').length === 2); a.type(a.$$('.sheet textarea')[1], 'فاعل مرفوع'); await pause(20); a.btn('حفظ').click(); await a.until(() => a.$('.card h3'))
+  let json = ''; a.w.flutter_inappwebview = { callHandler: async (n, x) => { assert.equal(n, 'saveBackup'); json = x } }
+  await a.go('settings', '#nm'); a.$$('.row').find(x => /احفظ نسخة/.test(x.textContent)).click(); await a.until(() => json)
+  const b = await boot(); await b.go('settings', '#nm'); b.btn('استعد من نص منسوخ').click(); b.type(await b.until(() => b.$('.sheet textarea')), '{"app":"x"}'); await pause(20); b.btn('حفظ').click(); await b.until(() => /ليست من هذا التطبيق/.test(b.$('#toast')?.textContent))
+  await b.until(() => !b.$('.sheet')); b.btn('استعد من نص منسوخ').click(); b.type(await b.until(() => b.$('.sheet textarea')), json); await pause(20); b.btn('حفظ').click(); await b.until(() => /استُعيد/.test(b.$('#toast').textContent))
+  await b.go('book-notes', '.card'); assert.match(b.$('.card').textContent, /ملاحظتي <b>/); await b.go('book-marks', '.card'); await b.go('home', '.home'); await b.go('book-examples', '.card h3')
+  await b.go('quiz', '.check'); (await b.until(() => b.btn('اختبرني فيها'))).click(); await b.until(() => b.btn('أظهر الإعراب')); b.btn('أظهر الإعراب').click(); (await b.until(() => b.btn('عرفتها'))).click(); await b.until(() => b.btn('النتيجة'))
+  await b.go('home', '.home'); await b.go('book-notes', '.card'); b.btn('احذف').click(); (await b.until(() => b.btn('اضغط مرة ثانية للحذف'))).click(); await b.until(() => b.$('.empty')); assert.deepEqual([...a.errors, ...b.errors], []); a.close(); b.close()
+})
+test('البحث في القرآن بلا تشكيل', async () => {
+  const a = await boot(); await a.go('mushaf', '.suras'); assert.equal(a.$$('.suras li').length, 114); const i = a.$('input')
+  for (const [q, ref] of [['قل هو الله احد', 's-112-1'], ['الحمد لله رب العالمين', 's-1-2'], ['يخشى الله من عباده العلماء', 's-35-28'], ['الصلاة', ''], ['يا ايها الذين امنوا', ''], ['ذلك الكتاب', 's-2-2'], ['السماوات والارض', ''], ['بسم الله الرحمن الرحيم', 's-1-1'], ['الزكاة', ''], ['ان مع العسر يسرا', 's-94-6'], ['إياك نعبد', 's-1-5'], ['الرحمن على العرش', 's-20-5'], ['مالك يوم الدين', 's-1-4']]) { a.type(i, q); await pause(400); await a.until(() => a.$('.hits h2') && !/يبحث/.test(a.$('.hits').textContent)); const h = a.$$('.hit').map(x => x.getAttribute('href')); assert.ok(h.length, q); if (ref) assert.ok(h.includes('#' + ref), `${q} ${h}`) }
+  assert.deepEqual(a.errors, []); a.close()
+})
+test('بلا IndexedDB يعمل وينبّه', async () => { const a = await boot({ idb: null }); await a.until(() => a.$('.hero')); assert.match(a.$('.home').textContent, /يضيع عند إغلاق/); assert.deepEqual(a.errors, []); a.close() })
+test('عامل الخدمة: بعد التثبيت كل ملفات النسخة تأتي من الجهاز والشبكة مقطوعة', async () => {
+  const code = readFileSync(new URL('../dist/sw.js', import.meta.url), 'utf8'), on = {}, store = new Map(), base = 'https://app.test/x/'; let online = true, skipped = 0, had = ['irab-abc123', 'audio-v1']; const gone = []
+  const U = r => new URL(typeof r === 'string' ? r : r.url, base).href.split('?')[0]
+  const fetch = async r => { if (!online) throw new Error('offline'); const p = U(r).slice(base.length) || 'index.html'; return new Response(readFileSync(new URL('../dist/' + p, import.meta.url))) }
+  const cache = { addAll: async l => { for (const r of l) store.set(U(r), await fetch(r)) }, match: async r => store.get(U(r))?.clone() }
+  vm.runInNewContext(code, { self: { addEventListener: (n, f) => { on[n] = f }, skipWaiting: async () => { skipped++ }, clients: { claim: async () => {} } }, caches: { open: async () => cache, keys: async () => had, delete: async k => { gone.push(k) } }, Request: class { constructor(u) { this.url = new URL(u, base).href } }, URL, location: { origin: 'https://app.test' }, fetch })
+  let p; on.install({ waitUntil: x => { p = x } }); await p; online = false; assert.equal(skipped, 1)
+  on.activate({ waitUntil: x => { p = x } }); await p; assert.deepEqual(gone, ['irab-abc123'])
+  had = ['irab-2-old', 'audio-v1']; online = true; on.install({ waitUntil: x => { p = x } }); await p; assert.equal(skipped, 1); on.message({ data: 'update' }); assert.equal(skipped, 2); online = false
+  const ask = async (u, mode = 'cors') => { let r; on.fetch({ request: { url: base + u, method: 'GET', mode }, respondWith: x => { r = x } }); return await r }
+  const html = await (await ask('', 'navigate')).text(); assert.match(html, /id="app"/)
+  for (const f of [...html.matchAll(/(?:src|href)="\.\/([^"]+)"/g)].map(m => m[1])) assert.ok(await ask(f), f)
+  assert.equal(JSON.parse(await (await ask('irab.json')).text()).length, 114)
+})
+test('زر الرجوع يغلق اللوح أولًا ثم يرجع شاشة، والسور والآيات تُختار من لوح', async () => {
+  const a = await boot(); await a.until(() => a.$('.hero')); await a.go('mushaf', '.suras'); await a.go('s-2', '#v286'); a.btn('اذهب إلى آية').click(); (await a.until(() => a.btn('آية 255', a.$('.sheet') ?? a.w.document.createElement('p')))).click()
+  await a.until(() => a.w.location.hash === '#s-2-255' && !a.$('.sheet')); a.$('#v3 .w').click(); await a.until(() => a.$('.sheet .line')); a.w.history.back(); await a.until(() => !a.$('.sheet')); assert.equal(a.w.location.hash, '#s-2-255')
+  a.w.history.back(); await a.until(() => a.w.location.hash === '#s-2'); a.w.history.back(); await a.until(() => a.$('.suras')); await a.go('quiz', '.check'); a.btn('من أين الآيات؟').click(); await a.until(() => a.$$('.sheet [role=option]').length === 115)
+  a.type(a.$('.sheet input'), 'الكهف'); await a.until(() => a.$$('.sheet [role=option]').length === 1); a.$('.sheet [role=option]').click(); await a.until(() => /الكهف/.test(a.btn('من أين الآيات؟').textContent)); assert.deepEqual(a.errors, []); a.close()
+})

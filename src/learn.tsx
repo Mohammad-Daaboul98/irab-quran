@@ -1,0 +1,92 @@
+import { useQuery } from '@tanstack/react-query'
+import { ArrowLeft, Check, NotebookPen, RotateCcw, Undo2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { playVerse, tone } from './audio.ts'
+import { Button, Group, Heading, LinkButton, Listen, Page, PickRow, Row, Skeleton, Switch } from './components.tsx'
+import { ar, getSura, SURAS, type Word } from './data.ts'
+import { due, get, grade } from './db.ts'
+import { examples, lesson, LESSONS, type Lesson } from './lessons.ts'
+import { Medal, openWord, Verse, verseName } from './mushaf.tsx'
+import { qc, refresh, useSetting, useTable, write } from './query.ts'
+import { fromKey, fromLesson, KINDS, make, mine, type Kind, type Question } from './quiz.ts'
+import { cn, count, shuffle } from './ui.ts'
+
+/* ---------- الدروس ---------- */
+export function LessonList() {
+  const done = new Map(useTable('progress').map(p => [p.id, p])), groups = [...new Set(LESSONS.map(l => l.group))]
+  return <Page title="الدروس">
+    <div className="rounded-3xl bg-card p-5"><p className="lead text-[1.1rem]">أنهيت <b className="font-semibold">{ar(done.size)}</b> من {ar(LESSONS.length)} درسًا</p>
+      <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-gold transition-[width] duration-700" style={{ width: `${(done.size / LESSONS.length) * 100}%` }} /></div></div>
+    {groups.map(g => <section key={g}><Heading>{g}</Heading><Group><ol className="lessons">{LESSONS.map((l, i) => { const p = done.get(l.id); return l.group === g && <li key={l.id}><Row href={`#l-${l.id}`} className={p ? 'done' : ''} lead={<Medal n={i + 1} done={!!p} />} title={l.title} sub={p && `${ar(p.best)} من ${ar(p.total)} صحيحة`} /></li> })}</ol></Group></section>)}
+  </Page>
+}
+const Parsed = ({ l }: { l: Lesson }) => <div className="grid gap-3">{l.examples.map((e, i) => <figure key={i} className="ex rounded-3xl bg-card px-5 py-4"><figcaption className="mb-2 text-[1.35rem] font-semibold">{e.text}</figcaption><Parts of={e.parts} /></figure>)}</div>
+export const Parts = ({ of }: { of: [string, string][] }) => <dl className="divide-y divide-border">{of.map(([w, i], n) => <div key={n} className="grid grid-cols-[minmax(4.8rem,auto)_minmax(0,1fr)] gap-4 py-2.5"><dt className="text-[1.12rem] font-semibold">{w}</dt><dd>{i}</dd></div>)}</dl>
+interface Shown { s: number; v: number; w: number; words: Word[]; text: string }
+async function fromQuran(l: Lesson): Promise<Shown[]> {
+  const verse = async (s: number, v: number): Promise<Word[]> => (await getSura(s))[v - 1]
+  const notes = await Promise.all(l.notes.map(async n => ({ s: n.s, v: n.v, w: 0, words: await verse(n.s, n.v), text: n.text })))
+  const found = await examples(l.find, l.notes.length > 2 ? 5 : 7)
+  return [...notes.filter(x => x.words), ...(await Promise.all(found.map(async x => ({ s: x.s, v: x.v, w: x.w, words: await verse(x.s, x.v), text: x.word.text }))))]
+}
+export function LessonPage({ id }: { id: string }) {
+  const l = lesson(id), quran = useQuery({ queryKey: ['lesson', id], queryFn: () => fromQuran(l!), enabled: !!l }), next = LESSONS[LESSONS.findIndex(x => x.id === id) + 1]
+  const qs = useMemo(() => (l ? fromLesson(id) : []), [id, l])
+  if (!l) return <Page title="لا يوجد درس بهذا الرابط" up="lessons"><LinkButton href="#lessons">كل الدروس</LinkButton></Page>
+  return <Page title={l.title} up="lessons" className="article">
+    <p className="lead text-[1.2rem] leading-relaxed">{l.intro}</p>
+    <ul className="points mt-5 grid gap-3">{l.points.map((p, i) => <li key={i}>{p}</li>)}</ul>
+    <Heading>أمثلة معربة</Heading><Parsed l={l} />
+    <Heading>من القرآن</Heading>
+    {quran.data ? quran.data.length ? <div className="divide-y divide-border rounded-[2rem] bg-card px-5">{quran.data.map((x, i) => <div key={i} className="qx py-4"><Verse words={x.words} s={x.s} v={x.v} focus={x.w} />
+      {!x.w && <p className="mt-1">{x.text}</p>}
+      <div className="mt-2 flex flex-wrap items-center gap-2"><Listen size="sm" label="اسمع الآية" id={`v${x.s}:${x.v}`} act={() => playVerse(x.s, x.v)} />{x.w > 0 && <Button size="sm" onClick={() => void openWord(x.s, x.v, x.w)}>إعراب «{x.text}»</Button>}<a className="grid min-h-11 place-items-center px-2 text-muted-foreground" href={`#s-${x.s}-${x.v}`}>{verseName(x.s, x.v)}</a></div></div>)}</div>
+      : <p>افتح أي سورة من المصحف، واضغط الكلمات لترى أنواعها وإعرابها.</p> : quran.error ? <p>تعذّر تحميل الأمثلة. أغلق التطبيق وافتحه من جديد.</p> : <p className="text-muted-foreground">يجهّز الأمثلة…</p>}
+    <Heading>اختبر نفسك</Heading>
+    <Runner key={id} qs={qs} next={next && { href: `#l-${next.id}`, text: `الدرس التالي: ${next.title}` }} done={async (ok, total) => { const old = await get('progress', id); await write('progress', { id, best: Math.max(ok, old?.best ?? 0), total, at: Date.now() }) }} />
+  </Page>
+}
+
+/* ---------- الأسئلة ---------- */
+/** يشغّل مجموعة أسئلة. الخطأ يدخل المراجعة تلقائيًا */
+export function Runner({ qs, done, next }: { qs: Question[]; done?: (ok: number, total: number) => void | Promise<void>; next?: { href: string; text: string } }) {
+  const [n, step] = useState(0), [ok, score] = useState(0), x = qs[n]
+  if (!x) return <div className="quiz result swap rounded-[2rem] bg-card px-5 py-8 text-center" role="status"><p className="score text-[3rem] font-semibold">{ar(ok)} من {ar(qs.length)}</p><p className="text-[1.1rem]">{ok === qs.length ? 'كلها صحيحة.' : 'ما أخطأت فيه صار في المراجعة، وسيعود إليك.'}</p>
+    <div className="mt-6 grid gap-2.5">{next && <LinkButton look="main" size="wide" href={next.href}>{next.text}</LinkButton>}<Button look={next ? 'soft' : 'main'} size="wide" icon={RotateCcw} onClick={() => { score(0); step(0) }}>أعد الأسئلة</Button></div></div>
+  return <div className="quiz"><p className="count mb-2 text-muted-foreground">السؤال {ar(n + 1)} من {ar(qs.length)}</p><div className="mb-5 flex gap-1" aria-hidden>{qs.map((_, i) => <span key={i} className={cn('h-1.5 flex-1 rounded-full transition-colors duration-300', i < n ? 'bg-gold' : i === n ? 'bg-foreground' : 'bg-secondary')} />)}</div>
+    <Ask key={`${n}:${x.key}`} x={x} last={n + 1 >= qs.length} onNext={good => { const all = ok + (good ? 1 : 0); score(all); if (n + 1 >= qs.length) void done?.(all, qs.length); step(n + 1) }} /></div>
+}
+function Ask({ x, last, onNext }: { x: Question; last: boolean; onNext: (good: boolean) => void }) {
+  const [good, mark] = useState<boolean | null>(null), [chosen, choose] = useState(-1), [picked, set] = useState<string[]>([]), [open, show] = useState(false), nextB = useRef<HTMLButtonElement>(null), c = x.ctx, answered = good !== null
+  useEffect(() => { if (answered) nextB.current?.focus({ preventScroll: true }) }, [answered])
+  const finish = (g: boolean): void => { mark(g); void grade(x.key, g).then(() => refresh('review')); void tone(g) }
+  return <div className="swap">
+    {c && <div className="plainink mb-4 rounded-[2rem] bg-card px-5 py-3"><Verse words={c.words} s={c.s} v={c.v} focus={c.w} onWord={w => { if (answered) void openWord(c.s, c.v, w) }} /><span className="text-muted-foreground">{verseName(c.s, c.v)}</span></div>}
+    <h3 className="mb-4 text-[1.3rem] leading-relaxed font-semibold">{x.text}</h3>
+    {x.type === 'choice' && <div className="grid gap-2.5">{x.options.map((o, i) => <button key={o} type="button" aria-disabled={answered} className={cn('opt press', answered && i === x.right && 'right', answered && i === chosen && i !== x.right && 'wrong')} onClick={() => { if (answered) return; choose(i); finish(i === x.right) }}><span className="flex-1">{o}</span>{answered && i === x.right && <span className="flex items-center gap-1.5 font-semibold"><Check className="size-5" aria-hidden />الصحيح</span>}</button>)}</div>}
+    {x.type === 'order' && <><p className="build mb-3 min-h-16 rounded-2xl bg-card px-4 py-3.5 text-[1.1rem] font-semibold" aria-live="polite">{picked.join(' ') || <span className="font-normal text-muted-foreground">اضغط القطع بالترتيب</span>}</p>
+      <div className="flex flex-wrap gap-2.5">{x.options.map(o => <button key={o} type="button" disabled={picked.includes(o)} className="opt press w-auto! disabled:opacity-30" onClick={() => { if (answered) return; const p = [...picked, o]; set(p); if (p.length === x.options.length) finish(p.join('|') === x.order!.join('|')) }}>{o}</button>)}</div>
+      {!answered && picked.length > 0 && <Button look="plain" size="sm" icon={Undo2} className="mt-2" onClick={() => set(picked.slice(0, -1))}>تراجع</Button>}</>}
+    {x.type === 'self' && (open ? <><p className="model rounded-3xl bg-card px-5 py-4 text-[1.1rem] font-semibold">{x.why}</p>{!answered && <div className="mt-3 grid grid-cols-2 gap-2.5"><Button look="main" onClick={() => finish(true)}>عرفتها</Button><Button onClick={() => finish(false)}>لم أعرفها</Button></div>}</> : <Button look="main" size="wide" onClick={() => show(true)}>أظهر الإعراب</Button>)}
+    {answered && <div className="answer swap mt-5" role="status">{x.type !== 'self' && <><p className={cn('text-[1.15rem] font-semibold', good ? 'text-good' : 'text-destructive')}>{good ? 'صحيح.' : 'ليست هذه.'}</p><p className="mt-1">{x.why}</p></>}
+      <div className="mt-4 grid gap-2.5"><Button ref={nextB} look="main" size="wide" className="main" icon={last ? undefined : ArrowLeft} onClick={() => onNext(good!)}>{last ? 'النتيجة' : 'التالي'}</Button>
+        <div className="flex flex-wrap gap-2">{c && <Listen size="sm" label="اسمع الآية" id={`v${c.s}:${c.v}`} act={() => playVerse(c.s, c.v)} />}{x.lesson && !good && !x.key.startsWith('lesson') && <LinkButton size="sm" href={`#l-${x.lesson}`}>راجع الدرس</LinkButton>}</div></div></div>}
+  </div>
+}
+export const useDue = () => { useTable('review'); return useQuery({ queryKey: ['db', 'review', 'due'], queryFn: () => due() }).data ?? [] }
+export function Practice() {
+  const wait = useDue(), own = useQuery({ queryKey: ['db', 'examples', 'mine'], queryFn: mine }).data
+  const [kinds, setKinds] = useSetting<Kind[]>('kinds', KINDS.map(k => k.id)), [scope, setScope] = useSetting('scope', 0), [qs, run] = useState<Question[] | 'wait' | null>(null)
+  const begin = async (p: Promise<Question[]>): Promise<void> => { run('wait'); run(await p); scrollTo(0, 0) }
+  if (qs) return <Page title="التمرين" actions={<Button look="glass" size="sm" className="h-12" onClick={() => { run(null); void qc.invalidateQueries({ queryKey: ['db', 'review'] }) }}>إنهاء التمرين</Button>}>{qs === 'wait' ? <Skeleton /> : qs.length ? <Runner qs={qs} /> : <p>لا توجد أسئلة تناسب هذا الاختيار. اختر سورة أطول أو نوعًا آخر.</p>}</Page>
+  return <Page title="التمرين">
+    {wait.length > 0 ? <section className="review night lines rounded-[2rem] p-6"><h2 className="text-[1.6rem] font-semibold">{ar(wait.length)} للمراجعة اليوم</h2><p className="mt-1 text-muted-foreground">أسئلة أخطأت فيها من قبل. كل إجابة صحيحة تبعد موعدها القادم.</p><Button look="main" className="mt-4" onClick={() => void begin(Promise.all(wait.slice(0, 20).map(r => fromKey(r.id))).then(a => a.filter((x): x is Question => !!x)))}>ابدأ المراجعة</Button></section>
+      : <p className="lead rounded-3xl bg-card px-5 py-4">لا شيء للمراجعة اليوم. الأسئلة التي تخطئ فيها تظهر هنا.</p>}
+    <Heading>تمرين جديد من القرآن</Heading>
+    <Group><PickRow label="من أين الآيات؟" value={String(scope)} find="ابحث عن سورة" options={[{ value: '0', label: 'قصار السور (جزء عمّ)' }, ...SURAS.map((x, i) => ({ value: String(i + 1), label: `سورة ${x}` }))]} onChange={v => setScope(+v)} />
+      {KINDS.map(k => <Row key={k.id} className="check" title={k.title} sub={k.about} end={<Switch label={k.title} checked={kinds.includes(k.id)} onChange={v => { const x = v ? [...kinds, k.id] : kinds.filter(y => y !== k.id); if (x.length) setKinds(x) }} />} />)}</Group>
+    <Button look="main" size="wide" className="mt-4" onClick={() => void begin(make([...kinds], scope, 10))}>ابدأ ١٠ أسئلة</Button>
+    <Heading>أمثلتي</Heading>
+    <Group>{own?.length ? <Row icon={NotebookPen} label="اختبرني فيها" title="اختبرني فيها" sub={`عندك ${count(own.length, 'كلمة واحدة معربة', 'كلمتان معربتان', 'كلمات معربة', 'كلمة معربة')} من كتابتك`} onClick={() => void begin(mine().then(a => shuffle(a).slice(0, 10)))} /> : <Row icon={NotebookPen} title="أضف مثالًا" sub="اكتب جملة وأعربها بنفسك، وتصير تمرينًا هنا" href="#book-examples" />}</Group>
+  </Page>
+}

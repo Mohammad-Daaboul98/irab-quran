@@ -1,0 +1,7 @@
+node_modules
+dist
+dist-single
+.data
+# تنتج من yarn prepare:data
+public/irab.json
+public/icon-*.png

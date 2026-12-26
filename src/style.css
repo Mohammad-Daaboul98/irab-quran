@@ -1,0 +1,78 @@
+@import 'tailwindcss';
+/* لون الخط تحت الكلمة يدل على حالتها فقط، وشكله يكرر المعنى لمن لا يميز الألوان. الذهبي للترقيم والتقدم */
+@theme inline {
+  --font-sans: 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --color-background: var(--background); --color-foreground: var(--foreground); --color-card: var(--card); --color-secondary: var(--secondary); --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground); --color-border: var(--border); --color-ring: var(--ring); --color-destructive: var(--destructive); --color-good: var(--good); --color-gold: var(--gold); --color-night: #0f2f37; --color-night-foreground: #edf4f3;
+}
+:root, .night {
+  --background: light-dark(#e9eeed, #070e10); --foreground: light-dark(#0f1f22, #e9f0ef); --card: light-dark(#fff, #121c1f); --secondary: light-dark(#dfe6e5, #213036); --muted-foreground: light-dark(#4c5d61, #a3b5b7);
+  --primary: light-dark(#123f49, #d5e9e5); --primary-foreground: light-dark(#f4f8f7, #0a1c20); --border: light-dark(#d9e0df, #2a3a3f); --ring: light-dark(#123f49, #d5e9e5); --destructive: light-dark(#b3261e, #ff9d94); --good: light-dark(#1a7343, #76d29b); --gold: light-dark(#8a6414, #e3bd63);
+  --r: light-dark(#1c57b8, #83b1ff); --n: light-dark(#b3420a, #ffa36b); --j: light-dark(#1a7343, #76d29b); --z: light-dark(#7a35a8, #d3a2f5); --b: light-dark(#6b747c, #a0abb2);
+  --glass: light-dark(rgb(255 255 255/.72), rgb(26 41 46/.68)); --glass-thick: light-dark(rgb(246 249 249/.93), rgb(9 17 20/.9)); --edge: light-dark(rgb(255 255 255/.95), rgb(255 255 255/.22)); --rim: light-dark(rgb(15 47 55/.12), rgb(255 255 255/.1)); --drop: light-dark(rgb(12 40 48/.2), rgb(0 0 0/.55));
+}
+:root { color-scheme: light dark; --qs: 1; font-size: 112.5% }
+:root[data-theme=light] { color-scheme: light } :root[data-theme=dark], .night { color-scheme: dark }
+@layer base {
+  html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; scroll-padding-top: 6rem; background: var(--background) }
+  body { position: relative; overflow-x: clip; min-height: 100dvh; background: var(--background); color: var(--foreground); line-height: 1.65; padding-inline: env(safe-area-inset-left) env(safe-area-inset-right) }
+  button, a { cursor: pointer; touch-action: manipulation } b { font-weight: 600 }
+  :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px }
+  ::selection { background: var(--gold); color: var(--background) }
+}
+/* الزجاج للأشرطة والأزرار العائمة واللوح فقط. الآيات دائمًا على سطح سادة */
+.glass, .glass-thick, .sheet { background: var(--glass); -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8); box-shadow: inset 0 1px 0 var(--edge), inset 0 -1px 0 var(--rim), inset 0 0 0 .5px var(--rim), 0 8px 28px -6px var(--drop) }
+.glass-thick, .sheet { background: var(--glass-thick) }
+.night .glass { background: rgb(255 255 255/.14); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset 0 1px 0 rgb(255 255 255/.28), inset 0 0 0 .5px rgb(255 255 255/.16) }
+:root[data-glass=off] :is(.glass, .glass-thick, .sheet) { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none } :root[data-glass=off] .night .glass { background: var(--secondary) }
+@media (prefers-reduced-transparency: reduce) { :is(.glass, .glass-thick, .sheet) { background: var(--card)!important; -webkit-backdrop-filter: none!important; backdrop-filter: none!important } }
+@media (prefers-contrast: more) { :is(.glass, .glass-thick, .sheet, .card) { background: var(--card)!important; box-shadow: 0 0 0 2px var(--foreground)!important } }
+/* اللوحة الداكنة، وفيها خطوط الحالات الأربع التي يقوم عليها التطبيق */
+.night { background-color: #0f2f37; color: var(--foreground); --border: rgb(255 255 255/.16); --muted-foreground: #b6cbcc; --secondary: #24474f }
+.lines { background-image: linear-gradient(#8db8ff, #8db8ff), repeating-linear-gradient(90deg, #ffab78 0 26px, transparent 26px 42px), repeating-radial-gradient(circle at 9px 4px, #7fdaa3 0 4px, transparent 4.5px 100%), linear-gradient(#dbb0f8 0 3px, transparent 3px 7px, #dbb0f8 7px 10px); background-size: 25% 5px, 25% 5px, 18px 8px, 25% 10px; background-position: 100% 0, 66.6% 0, 0 -20px, 0 0; background-repeat: no-repeat }
+/* الآية وعلامات الحالات */
+.quran, .quran-face { font-family: 'Amiri Quran', serif } .quran { font-size: calc(2.05rem * var(--qs)); line-height: 2.5 } .hero-verse { font-size: calc(2.3rem * var(--qs)) }
+.w { --c: var(--b); display: inline-block; line-height: 1.95; color: inherit; border-radius: .5rem; padding: 0 .1em .12em; background-repeat: repeat-x; background-position: 0 100%; transition: background-color .15s, box-shadow .15s }
+.t-r { --c: var(--r); background-image: linear-gradient(var(--c), var(--c)); background-size: 100% 3px }
+.t-n { --c: var(--n); background-image: linear-gradient(90deg, var(--c) 65%, transparent 65%); background-size: 11px 3px }
+.t-j { --c: var(--j); background-image: radial-gradient(circle, var(--c) 45%, transparent 52%); background-size: 7px 5px }
+.t-z { --c: var(--z); background-image: linear-gradient(var(--c) 33%, transparent 33%, transparent 67%, var(--c) 67%); background-size: 100% 6px }
+.t-b { background-image: linear-gradient(var(--c), var(--c)); background-size: 100% 1px }
+.plainink .w { background-image: none; --c: var(--foreground) }
+button.w { font: inherit; line-height: 1.95 } button.w:active { background-color: var(--secondary) } .w.focus, .w.say { background-color: var(--secondary); box-shadow: 0 0 0 2px var(--c) }
+.word-big { font-size: 3.1rem; line-height: 1.9; background-position: 0 100% } .legend .w { padding-bottom: .3em; line-height: 1.5 }
+.line.clause { color: var(--muted-foreground) } :is(.line.gap, .line.warn, .line.fix) { font-size: .95rem; color: var(--muted-foreground); padding-inline-start: .8rem; border-inline-start: 3px solid var(--b) } .line.warn { border-color: var(--destructive) } .line.fix { border-color: var(--z) }
+.medal { position: relative; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; flex: none; font-size: .95rem; font-weight: 600; isolation: isolate }
+.medal::before, .medal::after { content: ''; position: absolute; inset: .42rem; border: 1.5px solid var(--gold); border-radius: .3rem; z-index: -1 } .medal::after { transform: rotate(45deg) }
+.medal.done { color: var(--card) } .medal.done::before, .medal.done::after { background: var(--gold) }
+.verse { padding: 1rem 0 .7rem; border-bottom: 1px solid var(--border); content-visibility: auto; contain-intrinsic-size: auto 11rem } .verse:last-child { border: 0 }
+.verse.playing { background: linear-gradient(var(--gold), var(--gold)) 100% 1.2rem / 4px calc(100% - 2.4rem) no-repeat; margin-inline: -1rem; padding-inline: 1rem }
+.vw { transition: background-color .25s } .vw.say { background: var(--secondary) }
+.points li { position: relative; padding-inline-start: 1.4rem } .points li::before { content: ''; position: absolute; inset-inline-start: 0; top: .6em; width: .55rem; height: .55rem; border: 1.5px solid var(--gold); transform: rotate(45deg) }
+/* القوائم والأزرار */
+.group-list > * + *, .group-list li + li { border-top: 1px solid var(--border) }
+.row { transition: background-color .15s } .row:active { background: var(--secondary) } @media (hover: hover) { .row:hover { background: color-mix(in srgb, var(--secondary) 55%, transparent) } }
+.press { transition: transform .18s cubic-bezier(.3, 1.6, .5, 1), background-color .2s, opacity .2s; user-select: none } .press:active:not(:disabled) { transform: scale(.95) }
+.opt { display: flex; align-items: center; min-height: 3.6rem; width: 100%; padding: .7rem 1.25rem; border-radius: 1.4rem; background: var(--card); box-shadow: inset 0 0 0 1px var(--border); text-align: start; font-size: 1.1rem }
+.opt.right { box-shadow: inset 0 0 0 2.5px var(--good); color: var(--good) } .opt.wrong { box-shadow: inset 0 0 0 2.5px var(--destructive); animation: shake .35s }
+.switch { display: flex; flex: none; width: 3.4rem; height: 2.1rem; padding: .2rem; border-radius: 2rem; background: color-mix(in srgb, var(--muted-foreground) 55%, transparent); transition: background-color .25s } .switch[data-checked] { background: var(--good) }
+.switch-thumb { width: 1.7rem; height: 1.7rem; border-radius: 2rem; background: #fff; box-shadow: 0 2px 6px rgb(0 0 0/.3); transition: transform .3s cubic-bezier(.3, 1.4, .5, 1) } .switch-thumb[data-checked] { transform: translateX(-1.3rem) }
+/* المرسى: المشغّل وشريط الأقسام */
+main { padding-bottom: calc(7rem + env(safe-area-inset-bottom)) } main.with-player { padding-bottom: calc(12rem + env(safe-area-inset-bottom)) }
+.dock { position: fixed; inset: auto 0 0; z-index: 30; margin: auto; max-width: 34rem; display: grid; gap: .5rem; padding: 0 .75rem calc(.6rem + env(safe-area-inset-bottom) * .6); pointer-events: none; transition: transform .4s cubic-bezier(.32, .72, 0, 1) } .dock > * { pointer-events: auto }
+.dock.tuck { transform: translateY(calc(4.9rem + env(safe-area-inset-bottom) * .4)) } .dock.tuck:focus-within { transform: none }
+.tabbar { position: relative; display: flex; height: 4.3rem; border-radius: 2.2rem; padding: .3rem }
+.tabbar a { position: relative; flex: 1; display: grid; place-content: center; place-items: center; gap: .1rem; font-size: .8rem; line-height: 1.2; border-radius: 2rem } .tabbar a[aria-current] { font-weight: 600 }
+.lens { position: absolute; inset-block: .3rem; inset-inline-start: .3rem; width: calc((100% - .6rem) / 5); border-radius: 2rem; background: light-dark(rgb(15 47 55/.12), rgb(255 255 255/.15)); box-shadow: inset 0 1px 0 var(--edge); transform: translateX(calc(var(--i) * -100%)); transition: transform .45s cubic-bezier(.3, 1.3, .4, 1) }
+.player { display: flex; align-items: center; min-height: 4rem; border-radius: 2rem; padding: .35rem .6rem; animation: rise .4s cubic-bezier(.32, .72, 0, 1) }
+/* اللوح السفلي */
+.backdrop { position: fixed; inset: 0; z-index: 40; background: rgb(4 14 17/.5); opacity: calc(1 - var(--drawer-swipe-progress, 0)); transition: opacity .4s cubic-bezier(.32, .72, 0, 1) } .backdrop[data-starting-style], .backdrop[data-ending-style] { opacity: 0 } .backdrop[data-swiping] { transition-duration: 0s }
+.sheet { display: flex; flex-direction: column; width: 100%; max-width: 40rem; max-height: 88dvh; outline: 0; border-radius: 2.2rem 2.2rem 0 0; transform: translateY(var(--drawer-swipe-movement-y, 0)); transition: transform .45s cubic-bezier(.32, .72, 0, 1); will-change: transform }
+.sheet[data-starting-style], .sheet[data-ending-style] { transform: translateY(102%) } .sheet[data-swiping] { transition-duration: 0s; user-select: none } .sheet[data-ending-style] { transition-duration: calc(var(--drawer-swipe-strength, 1) * .4s) }
+.sheet-body { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: .5rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom) + var(--drawer-keyboard-inset, 0px)) } .grab { touch-action: none }
+.toast { position: fixed; inset: auto 1rem calc(6rem + env(safe-area-inset-bottom)); z-index: 60; margin: auto; width: fit-content; max-width: calc(100% - 2rem); opacity: 0; transform: translateY(1.5rem) scale(.95); pointer-events: none; transition: opacity .25s, transform .4s cubic-bezier(.3, 1.4, .4, 1) } .toast.on { opacity: 1; transform: none; pointer-events: auto }
+/* الحركة: الشاشة الأعمق تأتي من جهة القراءة، والرجوع بعكسها */
+@keyframes push { from { opacity: 0; transform: translateX(-16%) } } @keyframes pop { from { opacity: 0; transform: translateX(10%) } } @keyframes tab { from { opacity: 0; transform: scale(.985) } } @keyframes rise { from { opacity: 0; transform: translateY(2rem) } } @keyframes swap { from { opacity: 0; transform: translateY(.5rem) } } @keyframes shake { 25% { transform: translateX(6px) } 60% { transform: translateX(-5px) } } @keyframes flash { from { background-color: var(--secondary) } }
+.screen.push { animation: push .38s cubic-bezier(.22, .9, .3, 1) } .screen.pop { animation: pop .3s cubic-bezier(.22, .9, .3, 1) } .screen.tab { animation: tab .22s ease-out } .swap { animation: swap .28s ease-out } .flash { animation: flash 2s }
+@media (min-width: 64rem) { body { padding-inline-start: 15rem } .dock { inset: 0 0 0 auto; margin: 0; width: 15rem; padding: 1rem; align-content: start } .dock.tuck { transform: none } .tabbar { order: -1; flex-direction: column; height: auto; border-radius: 1.8rem; gap: .2rem } .tabbar a { flex: none; grid-auto-flow: column; justify-content: start; gap: .8rem; height: 3.4rem; padding-inline: 1rem; font-size: 1.05rem } .lens { width: auto; inset: .3rem .3rem auto; height: 3.4rem; border-radius: 1.5rem; transform: translateY(calc(var(--i) * 3.6rem)) } main, main.with-player { padding-bottom: 3rem } .toast { bottom: 2rem } .sheet { border-radius: 2.2rem } .sheet[data-starting-style], .sheet[data-ending-style] { transform: translateY(3rem); opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none!important; transition-duration: .01ms!important } }

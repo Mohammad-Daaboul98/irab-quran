@@ -1,0 +1,10 @@
+{
+  "framework": null,
+  "installCommand": "yarn install --production=false",
+  "buildCommand": "sha256sum *.json *.ts index.html public/* scripts/* src/* && yarn prepare:data && yarn build",
+  "outputDirectory": "dist",
+  "headers": [
+    { "source": "/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }, { "key": "X-Content-Type-Options", "value": "nosniff" }, { "key": "Referrer-Policy", "value": "no-referrer" }] },
+    { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }
+  ]
+}

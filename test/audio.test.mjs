@@ -1,0 +1,43 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { boot } from './app.mjs'
+const pause = ms => new Promise(r => setTimeout(r, ms))
+const V = 'https://mirrors.quranicaudio.com/everyayah/Husary_64kbps/', W = 'https://audio.qurancdn.com/wbw/'
+test('الصوت: البسملة قبل أول السورة، ثم الآيات بالترتيب مع إبرازها وتتبع الكلمات', async () => {
+  const net = { api: () => ({ audio_files: [{ verse_key: '112:1', segments: [[0, 1, 850, 1370], ['1', '2', '1380', '2090'], [2, 4, 2100, 4610]] }], pagination: { next_page: null } }) }
+  const a = await boot({ net }); await a.go('s-112', '#v4'); a.btn('اسمع السورة').click(); await a.until(() => a.played.length === 1)
+  assert.equal(a.played[0], V + '001001.mp3'); assert.match(a.$('.player').textContent, /البسملة/); assert.equal(a.$('.verse.playing'), null)
+  const el = a.w.__audios[0]; el.end(); await a.until(() => a.played.length === 2); assert.equal(a.played[1], V + '112001.mp3'); assert.ok(a.$('#v1.playing'))
+  await pause(30); el.currentTime = 1.5; await a.until(() => a.$('#v1 .say')); assert.deepEqual(a.$$('#v1 .w').map(x => x.classList.contains('say')), [false, true, false, false])
+  el.currentTime = 3; await a.until(() => a.$$('#v1 .say').length === 2)
+  a.$('.player button').click(); (await a.until(() => a.btn('كرّر الآية'))).click(); el.end(); await a.until(() => a.played.length === 3); assert.equal(a.played[2], V + '112001.mp3'); a.btn('كرّر الآية').click(); a.btn('إغلاق').click(); await a.until(() => !a.$('.sheet'))
+  for (const n of [2, 3, 4]) { el.end(); await a.until(() => a.$(`#v${n}.playing`) && a.played.at(-1) === `${V}11200${n}.mp3`) }
+  el.end(); await a.until(() => !a.$('.player')); assert.equal(a.$('.say,.playing'), null)
+  await a.go('s-1', '#v7'); a.btn('اسمع السورة').click(); await a.until(() => a.played.at(-1) === V + '001001.mp3' && a.$('#v1.playing'))
+  a.btn('أغلق المشغّل').click(); await a.go('s-9', '#v129'); a.btn('اسمع السورة').click(); await a.until(() => a.played.at(-1) === V + '009001.mp3')
+  a.btn('اسمع', a.$('#v40')).click(); await a.until(() => a.played.at(-1) === V + '009040.mp3'); assert.deepEqual(a.errors, []); a.close()
+})
+test('الصوت مع الإعراب: كلمة، وآية، وكلمة كلمة، وتغيير القارئ يُحفظ', async () => {
+  const net = {}, a = await boot({ net }); await a.go('s-2', '#v286'); a.$$('#v255 .w')[2].click(); await a.until(() => a.btn('اسمع الكلمة'))
+  a.btn('اسمع الكلمة').click(); await a.until(() => a.played.at(-1) === W + '002_255_003.mp3'); assert.ok(a.btn('أوقف الصوت', a.$('.sheet'))); a.w.__audios[0].end(); await a.until(() => a.btn('اسمع الكلمة'))
+  a.btn('اسمع الآية').click(); await a.until(() => a.played.at(-1) === V + '002255.mp3'); a.btn('إعراب الآية كاملة').click(); await a.until(() => a.btn('كلمة كلمة مع الإعراب')); assert.equal(a.$$('.vw').length, 50)
+  a.btn('كلمة كلمة مع الإعراب').click(); await a.until(() => a.$('.vw.say'))
+  for (let i = 1; i < 50; i++) { a.w.__audios[0].end(); await a.until(() => a.played.at(-1) === `${W}002_255_${String(i + 1).padStart(3, '0')}.mp3`); assert.ok(a.$$('.vw')[i].classList.contains('say')) }
+  a.w.__audios[0].end(); await a.until(() => !a.$('.vw.say')); a.btn('إغلاق').click(); await a.go('settings', '#nm'); a.btn('القارئ').click(); (await a.until(() => a.$$('.sheet [role=option]').find(x => /العفاسي/.test(x.textContent)))).click(); await pause(60); assert.deepEqual(a.errors, []); a.close()
+  const b = await boot({ net: {}, idb: a.idb }); await b.go('s-1', '#v7'); b.btn('اسمع السورة').click(); await b.until(() => b.played[0] === 'https://verses.quran.com/Alafasy/mp3/001001.mp3'); b.close()
+})
+test('حفظ صوت سورة: يكمل من مكانه، ويعمل والشبكة مقطوعة، ويُحذف. وغير المحفوظ ينبّه', async () => {
+  const net = { bad: u => u.endsWith('112003.mp3') }, a = await boot({ net, hosted: true }); await a.go('s-112', '#v4'); a.btn('احفظ صوت السورة').click()
+  await a.until(() => /لم يكتمل/.test(a.$('#toast')?.textContent)); await pause(30); assert.equal(net.store.size, 4)
+  net.bad = null; net.asked.length = 0; a.btn('احفظ صوت السورة').click(); await a.until(() => /حُفظ الصوت/.test(a.$('#toast').textContent)); assert.deepEqual([...net.asked], [V + '112003.mp3']); assert.equal(net.store.size, 5)
+  await pause(30); net.online = false; a.btn('اسمع السورة').click(); await a.until(() => a.played.length === 1); assert.match(a.played[0], /^blob:/)
+  for (let i = 2; i <= 5; i++) { a.w.__audios[0].end(); await a.until(() => a.played.length === i); assert.match(a.played.at(-1), /^blob:/) }
+  await a.go('s-113', '#v5'); a.btn('اسمع', a.$('#v2')).click(); await a.until(() => /تحتاج إلى إنترنت/.test(a.$('#toast').textContent)); assert.equal(a.$('.player'), null)
+  await a.go('settings', '#nm'); await a.until(() => a.btn('احذف الصوت')); assert.match(a.$('.page').textContent, /الإخلاص، محمود خليل الحصري/); a.btn('احذف الصوت').click(); (await a.until(() => a.btn('اضغط مرة ثانية للحذف'))).click()
+  await a.until(() => net.store.size === 0); assert.deepEqual(a.errors, []); a.close()
+})
+test('كلمة بلا ملف في المصدر: تُتجاوز في «كلمة كلمة»، وتُنبّه وحدها', async () => {
+  const net = { bad: u => u.endsWith('079_001_002.mp3') || u.endsWith('112_001_002.mp3') }, a = await boot({ net }); await a.go('s-112', '#v4'); (await a.until(() => a.btn('إعراب الآية', a.$('#v1')))).click(); await a.until(() => a.btn('كلمة كلمة مع الإعراب')); a.btn('كلمة كلمة مع الإعراب').click(); await a.until(() => a.played.length === 1)
+  a.w.__audios[0].end(); await a.until(() => a.played.length === 2); assert.deepEqual(a.played, [W + '112_001_001.mp3', W + '112_001_003.mp3']); a.btn('أوقف الصوت').click(); a.btn('إغلاق').click(); await a.until(() => !a.$('.sheet'))
+  await a.go('s-79', '#v46'); a.$$('#v1 .w')[1].click(); await a.until(() => a.btn('اسمع الكلمة')); a.btn('اسمع الكلمة').click(); await a.until(() => /غير متاح في المصدر/.test(a.$('#toast')?.textContent)); assert.deepEqual(a.errors, []); a.close()
+})
