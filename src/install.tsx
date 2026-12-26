@@ -1,5 +1,5 @@
 import { Download, Share, Smartphone, SquarePlus } from 'lucide-react'
-import { Button, Row, useStore } from './components.tsx'
+import { Button, Logo, Row, useStore } from './components.tsx'
 import { createStore, showSheet, toast } from './ui.ts'
 /** التثبيت على الهاتف: زر حقيقي حيث يسمح المتصفح (Android)، وخطوات مصورة على iPhone */
 interface Prompt extends Event { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }
@@ -25,5 +25,5 @@ export async function install(): Promise<void> {
 export function InstallRow() { useStore(offer); return canInstall() ? <Row icon={Download} title="ثبّت التطبيق" sub="أيقونة على هاتفك، وشاشة كاملة، ويعمل بلا إنترنت" onClick={() => void install()} /> : null }
 export function InstallCard({ onHide }: { onHide: () => void }) {
   useStore(offer)
-  return canInstall() ? <div className="mt-4 rounded-3xl bg-card p-5"><div className="flex items-center gap-4"><span className="grid size-13 shrink-0 place-items-center rounded-2xl bg-night text-night-foreground"><Download className="size-6" aria-hidden /></span><p className="flex-1"><b className="block text-[1.1rem]">ثبّته على هاتفك</b><span className="text-muted-foreground">يفتح كتطبيق، ويعمل بلا إنترنت</span></p></div><div className="mt-4 flex gap-2.5"><Button look="main" className="flex-1" onClick={() => void install()}>ثبّت</Button><Button look="plain" onClick={onHide}>ليس الآن</Button></div></div> : null
+  return canInstall() ? <div className="mt-4 rounded-3xl bg-card p-5"><div className="flex items-center gap-4"><Logo className="size-14" /><p className="flex-1"><b className="block text-[1.1rem]">ثبّته على هاتفك</b><span className="text-muted-foreground">يفتح كتطبيق، ويعمل بلا إنترنت</span></p></div><div className="mt-4 flex gap-2.5"><Button look="main" className="flex-1" onClick={() => void install()}>ثبّت</Button><Button look="plain" onClick={onHide}>ليس الآن</Button></div></div> : null
 }

@@ -3,13 +3,13 @@
 @theme inline {
   --font-sans: 'IBM Plex Sans Arabic', system-ui, sans-serif;
   --color-background: var(--background); --color-foreground: var(--foreground); --color-card: var(--card); --color-secondary: var(--secondary); --color-muted-foreground: var(--muted-foreground);
-  --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground); --color-border: var(--border); --color-ring: var(--ring); --color-destructive: var(--destructive); --color-good: var(--good); --color-gold: var(--gold); --color-night: #0f2f37; --color-night-foreground: #edf4f3;
+  --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground); --color-border: var(--border); --color-ring: var(--ring); --color-destructive: var(--destructive); --color-good: var(--good); --color-gold: var(--gold); --color-night: #073c34; --color-night-foreground: #edf4f3;
 }
 :root, .night {
-  --background: light-dark(#e9eeed, #070e10); --foreground: light-dark(#0f1f22, #e9f0ef); --card: light-dark(#fff, #121c1f); --secondary: light-dark(#dfe6e5, #213036); --muted-foreground: light-dark(#4c5d61, #a3b5b7);
-  --primary: light-dark(#123f49, #d5e9e5); --primary-foreground: light-dark(#f4f8f7, #0a1c20); --border: light-dark(#d9e0df, #2a3a3f); --ring: light-dark(#123f49, #d5e9e5); --destructive: light-dark(#b3261e, #ff9d94); --good: light-dark(#1a7343, #76d29b); --gold: light-dark(#8a6414, #e3bd63);
+  --background: light-dark(#eaf0ec, #06100d); --foreground: light-dark(#0d211c, #e9f1ed); --card: light-dark(#fff, #101d19); --secondary: light-dark(#dde8e2, #1d322b); --muted-foreground: light-dark(#495e56, #a1b8af);
+  --primary: light-dark(#0b5245, #c9ecdc); --primary-foreground: light-dark(#f4f9f6, #06211a); --border: light-dark(#d6e1db, #273c35); --ring: light-dark(#0b5245, #c9ecdc); --destructive: light-dark(#b3261e, #ff9d94); --good: light-dark(#1a7343, #76d29b); --gold: light-dark(#8a6414, #e3bd63);
   --r: light-dark(#1c57b8, #83b1ff); --n: light-dark(#b3420a, #ffa36b); --j: light-dark(#1a7343, #76d29b); --z: light-dark(#7a35a8, #d3a2f5); --b: light-dark(#6b747c, #a0abb2);
-  --glass: light-dark(rgb(255 255 255/.72), rgb(26 41 46/.68)); --glass-thick: light-dark(rgb(246 249 249/.93), rgb(9 17 20/.9)); --edge: light-dark(rgb(255 255 255/.95), rgb(255 255 255/.22)); --rim: light-dark(rgb(15 47 55/.12), rgb(255 255 255/.1)); --drop: light-dark(rgb(12 40 48/.2), rgb(0 0 0/.55));
+  --glass: light-dark(rgb(255 255 255/.72), rgb(22 43 36/.68)); --glass-thick: light-dark(rgb(246 250 248/.93), rgb(8 18 15/.9)); --edge: light-dark(rgb(255 255 255/.95), rgb(255 255 255/.22)); --rim: light-dark(rgb(7 60 52/.12), rgb(255 255 255/.1)); --drop: light-dark(rgb(6 45 38/.2), rgb(0 0 0/.55));
 }
 :root { color-scheme: light dark; --qs: 1; font-size: 112.5% }
 :root[data-theme=light] { color-scheme: light } :root[data-theme=dark], .night { color-scheme: dark }
@@ -28,8 +28,8 @@
 @media (prefers-reduced-transparency: reduce) { :is(.glass, .glass-thick, .sheet) { background: var(--card)!important; -webkit-backdrop-filter: none!important; backdrop-filter: none!important } }
 @media (prefers-contrast: more) { :is(.glass, .glass-thick, .sheet, .card) { background: var(--card)!important; box-shadow: 0 0 0 2px var(--foreground)!important } }
 /* اللوحة الداكنة، وفيها خطوط الحالات الأربع التي يقوم عليها التطبيق */
-.night { background-color: #0f2f37; color: var(--foreground); --border: rgb(255 255 255/.16); --muted-foreground: #b6cbcc; --secondary: #24474f }
-.lines { background-image: linear-gradient(#8db8ff, #8db8ff), repeating-linear-gradient(90deg, #ffab78 0 26px, transparent 26px 42px), repeating-radial-gradient(circle at 9px 4px, #7fdaa3 0 4px, transparent 4.5px 100%), linear-gradient(#dbb0f8 0 3px, transparent 3px 7px, #dbb0f8 7px 10px); background-size: 25% 5px, 25% 5px, 18px 8px, 25% 10px; background-position: 100% 0, 66.6% 0, 0 -20px, 0 0; background-repeat: no-repeat }
+.night { background: linear-gradient(#0a4a40, #062f2b); color: var(--foreground); --border: rgb(255 255 255/.16); --muted-foreground: #b3cfc5; --secondary: #1a5549 }
+.lines { background-image: linear-gradient(#8db8ff, #8db8ff), repeating-linear-gradient(90deg, #ffab78 0 26px, transparent 26px 42px), repeating-radial-gradient(circle at 9px 4px, #7fdaa3 0 4px, transparent 4.5px 100%), linear-gradient(#dbb0f8 0 3px, transparent 3px 7px, #dbb0f8 7px 10px), linear-gradient(#0a4a40, #062f2b); background-size: 25% 5px, 25% 5px, 18px 8px, 25% 10px, auto; background-position: 100% 0, 66.6% 0, 0 -20px, 0 0, 0 0; background-repeat: no-repeat }
 /* الآية وعلامات الحالات */
 .quran, .quran-face { font-family: 'Amiri Quran', serif } .quran { font-size: calc(2.05rem * var(--qs)); line-height: 2.5 } .hero-verse { font-size: calc(2.3rem * var(--qs)) }
 .w { --c: var(--b); display: inline-block; line-height: 1.95; color: inherit; border-radius: .5rem; padding: 0 .1em .12em; background-repeat: repeat-x; background-position: 0 100%; transition: background-color .15s, box-shadow .15s }
@@ -63,10 +63,10 @@ main { padding-bottom: calc(7rem + env(safe-area-inset-bottom)) } main.with-play
 .dock.tuck { transform: translateY(calc(4.9rem + env(safe-area-inset-bottom) * .4)) } .dock.tuck:focus-within { transform: none }
 .tabbar { position: relative; display: flex; height: 4.3rem; border-radius: 2.2rem; padding: .3rem }
 .tabbar a { position: relative; flex: 1; display: grid; place-content: center; place-items: center; gap: .1rem; font-size: .8rem; line-height: 1.2; border-radius: 2rem } .tabbar a[aria-current] { font-weight: 600 }
-.lens { position: absolute; inset-block: .3rem; inset-inline-start: .3rem; width: calc((100% - .6rem) / 5); border-radius: 2rem; background: light-dark(rgb(15 47 55/.12), rgb(255 255 255/.15)); box-shadow: inset 0 1px 0 var(--edge); transform: translateX(calc(var(--i) * -100%)); transition: transform .45s cubic-bezier(.3, 1.3, .4, 1) }
+.lens { position: absolute; inset-block: .3rem; inset-inline-start: .3rem; width: calc((100% - .6rem) / 5); border-radius: 2rem; background: light-dark(rgb(7 60 52/.12), rgb(255 255 255/.15)); box-shadow: inset 0 1px 0 var(--edge); transform: translateX(calc(var(--i) * -100%)); transition: transform .45s cubic-bezier(.3, 1.3, .4, 1) }
 .player { display: flex; align-items: center; min-height: 4rem; border-radius: 2rem; padding: .35rem .6rem; animation: rise .4s cubic-bezier(.32, .72, 0, 1) }
 /* اللوح السفلي */
-.backdrop { position: fixed; inset: 0; z-index: 40; background: rgb(4 14 17/.5); opacity: calc(1 - var(--drawer-swipe-progress, 0)); transition: opacity .4s cubic-bezier(.32, .72, 0, 1) } .backdrop[data-starting-style], .backdrop[data-ending-style] { opacity: 0 } .backdrop[data-swiping] { transition-duration: 0s }
+.backdrop { position: fixed; inset: 0; z-index: 40; background: rgb(3 17 14/.5); opacity: calc(1 - var(--drawer-swipe-progress, 0)); transition: opacity .4s cubic-bezier(.32, .72, 0, 1) } .backdrop[data-starting-style], .backdrop[data-ending-style] { opacity: 0 } .backdrop[data-swiping] { transition-duration: 0s }
 .sheet { display: flex; flex-direction: column; width: 100%; max-width: 40rem; max-height: 88dvh; outline: 0; border-radius: 2.2rem 2.2rem 0 0; transform: translateY(var(--drawer-swipe-movement-y, 0)); transition: transform .45s cubic-bezier(.32, .72, 0, 1); will-change: transform }
 .sheet[data-starting-style], .sheet[data-ending-style] { transform: translateY(102%) } .sheet[data-swiping] { transition-duration: 0s; user-select: none } .sheet[data-ending-style] { transition-duration: calc(var(--drawer-swipe-strength, 1) * .4s) }
 .sheet-body { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: .5rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom) + var(--drawer-keyboard-inset, 0px)) } .grab { touch-action: none }

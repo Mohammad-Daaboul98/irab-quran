@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { DatabaseBackup, FileUp, ClipboardPaste, Copy, NotebookPen, Plus, ShieldCheck, Type, UserRound, Volume2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { canSave, dropSaved, initAudio, player, savedList } from './audio.ts'
-import { Area, ask, Button, Confirm, Group, Heading, Input, LinkButton, Page, pickReciter, Row, Segmented, Switch, useStore } from './components.tsx'
+import { Area, ask, Button, Confirm, Group, Heading, Input, LinkButton, Logo, Page, pickReciter, Row, Segmented, Switch, useStore } from './components.tsx'
 import { ar, COUNTS, SURAS } from './data.ts'
 import { durable, exportAll, importAll, uid, type Example } from './db.ts'
 import { InstallRow } from './install.tsx'
@@ -53,7 +53,7 @@ export function applyLook(theme: string, size: number, glass: string): void {
   // الأجهزة الضعيفة تأخذ سطحًا سادة بدل الزجاج، فيبقى التمرير سريعًا
   const weak = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 3
   r.dataset.glass = glass === 'off' || (glass === 'auto' && weak) ? 'off' : 'on'
-  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', dark ? '#070e10' : '#e9eeed'))
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', dark ? '#06100d' : '#eaf0ec'))
 }
 export function useLook(): void {
   const [theme] = useSetting('theme', 'auto'), [size] = useSetting('size', 1), [glass] = useSetting('glass', 'auto')
@@ -79,6 +79,8 @@ export function Settings() {
     <Group><Row icon={DatabaseBackup} title="احفظ نسخة" sub="ملاحظاتك وعلاماتك ونتائجك في ملف واحد" onClick={() => void backup()} /><Row icon={FileUp} title="استعد من ملف" onClick={() => file.current?.click()} /><Row icon={ClipboardPaste} title="استعد من نص منسوخ" onClick={() => ask('الصق النسخة هنا', '', t => void take(t))} />{durable && safe && <Row icon={ShieldCheck} title="تخزين دائم مفعّل" sub="المتصفح لن يمسح بياناتك ليوفر مساحة" />}</Group>
     <input ref={file} type="file" accept=".json,application/json" hidden onChange={async e => { const f = e.target.files?.[0]; if (f) await take(await f.text()); e.target.value = '' }} />
     <p className="mt-2 px-4 text-[.95rem] text-muted-foreground">{durable ? 'ملاحظاتك وتقدمك محفوظة على هذا الجهاز فقط. احفظ نسخة قبل أن تغيّر الهاتف أو تحذف التطبيق.' : 'هذا المتصفح لا يسمح بالحفظ الدائم هنا، وما تكتبه يضيع عند إغلاق الصفحة. احفظ نسخة قبل أن تغلق.'}</p>
+    <Heading>عن التطبيق</Heading>
+    <div className="flex items-center gap-5 rounded-3xl bg-card p-5"><Logo className="size-24" /><p className="flex-1"><b className="block text-[1.25rem]">إعراب</b><span className="text-muted-foreground">الشعار مصحف فوقه ضمة، وعلى صفحتيه خطوط الحالات الأربع كما تراها تحت الكلمات: الرفع والنصب والجر والجزم.</span></p></div>
     <Heading>المصادر</Heading>
     <ul className="points grid gap-3 rounded-3xl bg-card px-5 py-4">
       <li>نص القرآن: مشروع تنزيل <Ext to="https://tanzil.net" /> عبر مشروع quran-text من Quran Academy، ومرجعه نص مجمع الملك فهد. لم يُغيَّر النص.</li>

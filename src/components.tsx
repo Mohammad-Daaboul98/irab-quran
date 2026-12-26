@@ -4,6 +4,7 @@ import { Check, ChevronLeft, ChevronRight, ChevronsUpDown, CircleStop, Search, V
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react'
 import { player, RECITERS, setReciter, stop } from './audio.ts'
 import { plain } from './data.ts'
+import logoUrl from './logo.svg?inline'
 import { back, closeSheet, cn, route, sheet, showSheet, toasts, type Store } from './ui.ts'
 
 export const useStore = <T,>(s: Store<T>): T => useSyncExternalStore(s.sub, s.get)
@@ -37,8 +38,11 @@ export function Confirm({ label, sure, act }: { label: string; sure: string; act
   return <Button look={armed ? 'danger' : 'plain'} size="sm" onClick={() => { if (armed) act(); else arm(true) }}>{armed ? sure : label}</Button>
 }
 
+/** الشعار نفسه الذي على شاشة الهاتف */
+export const Logo = ({ className }: { className?: string }) => <img src={logoUrl} alt="" className={cn('shrink-0 rounded-[23%]', className)} />
+
 /* ---------- صفحة: عنوان كبير يصغر داخل شريط زجاجي عند التمرير ---------- */
-export function Page({ title, up, actions, ready = true, hero, className, children }: { title: string; up?: string; actions?: ReactNode; ready?: boolean; hero?: boolean; className?: string; children: ReactNode }) {
+export function Page({ title, up, actions, ready = true, hero, logo, className, children }: { title: string; logo?: boolean; up?: string; actions?: ReactNode; ready?: boolean; hero?: boolean; className?: string; children: ReactNode }) {
   const [stuck, stick] = useState(false), y = useRef(route.get().y)
   useLayoutEffect(() => { if (ready) scrollTo(0, y.current) }, [ready])
   useEffect(() => { const f = (): void => stick(scrollY > (hero ? 150 : 56)); f(); addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f) }, [hero])
@@ -50,7 +54,7 @@ export function Page({ title, up, actions, ready = true, hero, className, childr
         <div className="ms-auto flex items-center gap-2">{actions}</div>
       </div>
     </header>
-    {!hero && <h1 className="mt-1 mb-5 text-[2rem] leading-tight font-semibold">{title}</h1>}
+    {!hero && <h1 className="mt-1 mb-5 flex items-center gap-3.5 text-[2rem] leading-tight font-semibold">{logo && <Logo className="size-14" />}{title}</h1>}
     {ready ? children : <Skeleton />}
   </div>
 }

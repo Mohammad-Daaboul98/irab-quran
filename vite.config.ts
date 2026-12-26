@@ -11,7 +11,7 @@ const walk = (d: string): string[] => readdirSync(d).flatMap(f => { const p = jo
 /** يكتب sw.js بقائمة كل ملفات النسخة، فيحفظها الجهاز كلها من أول فتح */
 const offline = (): Plugin => ({
   name: 'offline', apply: 'build',
-  transformIndexHtml: html => html.replace('<!--pwa-->', '<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="./icon-180.png">'),
+  transformIndexHtml: html => html.replace('<!--pwa-->', '<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./logo.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="./logo-180.png">'),
   closeBundle() {
     const files = walk(out).filter(f => !f.endsWith('sw.js')).sort(), hash = createHash('sha256')
     files.forEach(f => hash.update(f).update(readFileSync(f)))

@@ -23,7 +23,7 @@ const DAILY: [number, number][] = [[1, 5], [112, 1], [110, 1], [94, 5], [108, 1]
 function Home() {
   const [name] = useSetting('name', ''), [last] = useSetting('last', ''), [hidden, hide] = useSetting('noinstall', false), wait = useDue(), done = new Set(useTable('progress').map(p => p.id)), next = LESSONS.find(l => !done.has(l.id))
   const [s, v] = DAILY[new Date().getDate() - 1] ?? [1, 5], words = useSura(s).data?.[v - 1], [w, focus] = useState(1), [ls, lv] = last.split(':').map(Number)
-  return <Page title={name ? `أهلًا ${name}` : 'إعراب'} ready={!!words} className="home" actions={<LinkButton look="glass" size="icon" icon={Settings2} aria-label="الإعدادات" href="#settings" />}>
+  return <Page title={name ? `أهلًا ${name}` : 'إعراب'} logo ready={!!words} className="home" actions={<LinkButton look="glass" size="icon" icon={Settings2} aria-label="الإعدادات" href="#settings" />}>
     {words && <section className="hero night lines overflow-hidden rounded-[2rem] px-5 pt-5 pb-4">
       <p className="text-muted-foreground">آية اليوم، {verseName(s, v)}</p>
       <Verse words={words} s={s} v={v} focus={w} onWord={focus} className="hero-verse my-2" />

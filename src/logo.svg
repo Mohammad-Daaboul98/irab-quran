@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- مصحف مفتوح فوقه ضمة، وعلى صفحتيه خطوط الحالات الأربع: رفع ونصب وجر وجزم -->
+<defs>
+<linearGradient id="b" x2="0" y2="1"><stop stop-color="#127562"/><stop offset="1" stop-color="#052d2c"/></linearGradient>
+<linearGradient id="g" x2="0" y2="1"><stop stop-color="#fae6a8"/><stop offset="1" stop-color="#cf9b3c"/></linearGradient>
+<linearGradient id="p" x1="1" x2="0"><stop stop-color="#dccb9d"/><stop offset=".2" stop-color="#fffaf0"/><stop offset="1" stop-color="#fdf4de"/></linearGradient>
+<g id="h">
+<path d="M257 252C216 220 148 212 80 224V388C148 376 216 386 257 420Z" fill="url(#g)"/>
+<path d="M256 236C220 206 158 198 94 208V370C158 360 220 370 256 400Z" fill="url(#p)"/>
+<path d="M236 250C206 230 160 225 114 231V347C160 341 206 348 236 366Z" fill="none" stroke="#cf9b3c" stroke-width="6" stroke-linejoin="round"/>
+</g>
+</defs>
+<path fill="url(#b)" d="M0 0h512v512H0z"/>
+<path fill="#fff" fill-opacity=".06" d="M96 96h320v320H96zM256 30 482 256 256 482 30 256z"/>
+<g transform="translate(20 30) scale(.92)">
+<use href="#h"/><use href="#h" transform="matrix(-1 0 0 1 512 0)"/>
+<g fill="none" stroke-width="18" stroke-linecap="round">
+<path d="M376 264C350 262 320 265 298 277" stroke="#1c57b8"/>
+<path d="M376 313C350 311 320 314 298 326" stroke="#c94e12" stroke-dasharray="20 38"/>
+<path d="M137 264C163 262 193 265 215 277" stroke="#1a7343" stroke-dasharray="0 26.6"/>
+<path d="M137 303C163 301 193 304 215 316M137 327C163 325 193 328 215 340" stroke="#7a35a8" stroke-width="10"/>
+</g>
+<path fill="url(#g)" fill-rule="evenodd" d="M264 58C294 58 314 82 314 114C314 158 270 188 208 193C199 193 197 180 206 178C243 170 266 156 274 139C239 146 220 127 220 102C220 77 238 58 264 58ZM263 84C253 84 247 91 247 101C247 111 258 116 279 111C279 95 273 84 263 84Z"/>
+</g>
+</svg>
