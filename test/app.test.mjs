@@ -87,7 +87,7 @@ test('امتحان الإعراب: يصحّح كل جزء وحده، ويعطي 
     await a.until(() => a.$('.exam .pickone')); assert.match(a.$('.count').textContent, /من ٥/); await answer(a, (_, o) => o[0])
     await a.until(() => !a.btn('صحّح إعرابي').disabled); a.btn('صحّح إعرابي').click(); await a.until(() => a.$('.fixes'))
     const v = a.$$('.fixes li').map(x => x.dataset.verdict); right += v.filter(x => x === 'right').length; wrong += v.filter(x => x === 'wrong').length; total += v.filter(x => x !== 'near').length
-    for (const li of a.$$('.fixes li[data-verdict=wrong]')) assert.match(li.textContent, /اخترت|لم تجب/)
+    for (const li of a.$$('.fixes li[data-verdict=wrong]')) assert.match(li.textContent, /الصحيح: /)
     a.$('.main').click(); await wait(20)
   }
   await a.until(() => a.$('.score')); const m = right === total ? 10 : Math.min(9.5, Math.round(right / total * 20) / 2), ar = String(m).replace('.', '٫').replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d])
