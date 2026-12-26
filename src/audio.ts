@@ -71,7 +71,7 @@ function near(d: number): number {
   if (irabMode()) { if (d < 0) while (n > 0 && !list[n]?.head) n--; else while (n < list.length && !list[n]?.head) n++; if (d < 0 && !list[at]?.head) { n--; while (n > 0 && !list[n]?.head) n-- } }
   return n >= 0 && n < list.length ? n : -1
 }
-const snap = (): Playing => ({ key, track: list[at] ?? null, on: talking || (!!el && !el.paused), repeat, rate, prev: near(-1) >= 0, next: near(1) >= 0, reciter: guest ?? reciter, guest: guest?.r ?? '' })
+const snap = (): Playing => ({ key, track: list[at] ?? null, on: talking || (!!el && !el.paused), repeat, rate, prev: near(-1) >= 0, next: near(1) >= 0 || !!more, reciter: guest ?? reciter, guest: guest?.r ?? '' })
 export const player = createStore<Playing>(snap())
 /** المشغّل الصغير يظهر للتلاوات ولسماع الإعراب، لا لكلمة واحدة */
 export const showsBar = (p: Playing): boolean => !!p.track && (!p.track.w || p.key.startsWith('i'))
@@ -180,7 +180,7 @@ export const toggle = (): void => {
   // إيقاف الكلام المؤقت لا يعمل على كل الهواتف، فنسكته ونعيد الجملة عند المتابعة
   if (list[at]?.text) { if (talking) { turn++; talking = false; hush(); changed() } else void load(at); return }
   if (!el) return; if (el.paused) void el.play().catch(fail); else el.pause() }
-export const jump = (d: number): void => { const n = near(d); if (n >= 0) void load(n) }
+export const jump = (d: number): void => { const n = near(d); if (n >= 0) void load(n); else if (d > 0) more?.() }
 export const playVerse = (s: number, v: number): void => play([{ url: verseUrl(reciter, s, v), s, v }], `v${s}:${v}`)
 export const playFrom = (s: number, v: number): void => play(verseTracks(reciter, s, v, COUNTS[s - 1]), `s${s}:${v}`)
 /** من آية في صفحة المصحف إلى آخر القرآن، حتى يوقفه المستخدم */
@@ -205,7 +205,7 @@ export function playGuest(g: Guest, s: number, v: number, count: (s: number) => 
   const sura = async (n: number, from: number): Promise<void> => {
     const now = turn, u = `${g.base}${p3(n)}.mp3`, total = count(n), t = g.read ? await qc.fetchQuery({ queryKey: ['starts', g.read, n], queryFn: () => suraStarts(g.read!, n, total) }).catch(() => undefined) : undefined
     if (turn !== now) return
-    if (!t && from > 1) toast('لا توقيت لآيات هذه السورة مع هذا القارئ، فتسمعها من أولها.')
+    if (g.read && !t && from > 1) toast('لا توقيت لآيات هذه السورة مع هذا القارئ، فتسمعها من أولها.')
     list = t ? Array.from({ length: total - from + 1 }, (_, i) => from + i).map(x => ({ url: u, s: n, v: x, cut: [x === 1 ? 0 : t[x - 1], x < total ? t[x] : Infinity] })) : [{ url: u, s: n, v: 1, whole: true }]
     repeat = false; missed = -9; more = n < 114 ? () => void sura(n + 1, 1) : null; void load(0)
   }

@@ -39,7 +39,7 @@ function Home() {
     </section>}
     {!hidden && !onPhone() && <InstallCard onHide={() => hide(true)} />}
     <Group className="mt-4">
-      {SURAS[ls - 1] ? <Row href="#mushaf" icon={BookOpenText} title="تابع القراءة" sub={`${verseName(ls, lv)} من ${ar(COUNTS[ls - 1])}`} /> : <Row href="#mushaf" icon={BookOpenText} title="افتح المصحف" sub="صفحات المصحف كما في المطبوع" />}
+      {SURAS[ls - 1] ? <Row href="#mushaf" icon={BookOpenText} title="تابع القراءة" sub={rw.id === 'hafs' ? `${verseName(ls, lv)} من ${ar(COUNTS[ls - 1])}` : `${verseName(ls, lv)}، رواية ${rw.short}`} /> : <Row href="#mushaf" icon={BookOpenText} title="افتح المصحف" sub="صفحات المصحف كما في المطبوع" />}
       {next ? <Row href={`#l-${next.id}`} icon={GraduationCap} title={done.size ? 'الدرس التالي' : 'ابدأ أول درس'} sub={`${next.title}، ${ar(done.size)} من ${ar(LESSONS.length)} منجزة`} /> : <Row href="#lessons" icon={GraduationCap} title="أنهيت كل الدروس" sub="ارجع إلى أي درس متى شئت" />}
       <Row href="#quiz" icon={ListChecks} title={wait.length ? 'المراجعة' : 'التمرين'} sub={wait.length ? `${count(wait.length, 'سؤال واحد ينتظرك', 'سؤالان ينتظرانك', 'أسئلة تنتظرك', 'سؤالًا ينتظرك')} اليوم` : 'أسئلة جديدة من القرآن'} />
     </Group>
