@@ -5,6 +5,7 @@ import { gunzipSync, gzipSync } from 'node:zlib'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { Resvg } from '@resvg/resvg-js'
 import { createExtractorFromData } from 'node-unrar-js'
+import { qunbulDoc, riwayaPack, textPages } from './riwayat.mjs'
 const GH = 'https://raw.githubusercontent.com'
 async function get(url, sha) {
   const r = await fetch(url); if (!r.ok) throw new Error(`${r.status} ${url}`)
@@ -46,15 +47,11 @@ if (!existsSync('public/tafsir.json')) {
 // صفحات المصحف: مواضع كلمات كل سطر في خط QCF4 (مصحف المدينة ١٤٤١هـ)، ونص الصفحات نفسها من وثيقة مجمع الملك فهد وخطها
 const QCF = `${GH}/MohamadHajjRabee/quran-qcf4/5130511027e769f0a8f4eeb7f00f46bde3788d60`, KFC = `${GH}/namat4131-lgtm/tarjuman-riwayat/c5459f04ba82a2549669eb2e4875277de0143672`
 const pack = x => gzipSync(JSON.stringify(x), { level: 9 }).toString('base64')
-/** سطر: ['h', السورة، العنوان] أو ['b', البسملة] أو ['t', [[سورة، آية، نص]…]] */
-const textPages = d => d.pages.map(p => ({ l: p.lines.map(l => (l.kind === 'surah' ? ['h', 0, l.text] : l.kind === 'basmalah' && !l.ayahs.length ? ['b', l.text] : ['t', l.ayahs.map(([s, v, a, b]) => [s, v, l.text.slice(a, b).trim()])])) }))
 if (!existsSync('public/r/hafs.json')) {
   mkdirSync('public/r', { recursive: true })
   const doc = JSON.parse(await get(`${KFC}/data/riwayat/hafs.json`, 'cd23e73b19bcd2ef69c1e022eb096e679bd131fc7d33e82f15ee16edb5ad706e'))
   writeFileSync('public/r/hafs.ttf', await get(`${KFC}/fonts/riwayat/kfgqpc-hafs-v30.ttf`, 'c9dd7e71a454565b13d89e5e6f2663a918acb0a20a23eea31eccb32a3aeec47a'))
-  const text = textPages(doc); let next = 0
-  text.forEach(p => p.l.forEach(l => { if (l[0] === 'h') l[1] = ++next }))
-  if (next !== 114 || text.length !== 604) throw new Error('صفحات ناقصة في وثيقة حفص')
+  const text = textPages(doc)
   const glyph = [], h = createHash('sha256')
   for (let n = 1; n <= 604; n += 40) {
     const some = await Promise.all(Array.from({ length: Math.min(40, 605 - n) }, async (_, i) => { const r = await fetch(`${QCF}/pages/${String(n + i).padStart(3, '0')}.json`); if (!r.ok) throw new Error(`${r.status} صفحة ${n + i}`); return Buffer.from(await r.arrayBuffer()) }))
@@ -72,4 +69,21 @@ if (!existsSync('public/r/hafs.json')) {
   // المصدران مستقلان. نتأكد أن كل سطر فيهما يحمل الآيات نفسها، فلا تظهر صفحة لا تطابق المطبوع
   pages.forEach((p, i) => { const a = p.l.map(l => l[0] + (l[0] === 't' ? l[1].map(r => `${r[0]}:${r[1]}`) : '')), b = text[i].l.map(l => l[0] + (l[0] === 't' ? l[1].map(r => `${r[0]}:${r[1]}`) : '')); if (a.join() !== b.join()) throw new Error(`الصفحة ${i + 1} تختلف بين المصدرين`) })
   writeFileSync('public/pages.json', JSON.stringify(pack(pages))); writeFileSync('public/r/hafs.json', JSON.stringify(pack(text)))
+}
+// الروايات الأخرى: وثيقة المجمع لكل رواية وخطها. ولقنبل نص المجمع نفسه منشورًا آيةً آية
+const RIWAYAT = {
+  shubah: ['708fbff436d7a8009141c6ff487435bd8203211e6dfbeb17f485bb03254674b3', '33d18146ea1a7f6bb61acf580697bb10f816a1273acbd72f2b069ab76c9d7b9b'],
+  warsh: ['4b887f166a97b5427a6a4415899e6b98b3d6d21b027e447cd7b83c2569320409', '3bbbc5322c3f6d7db55747500d81ee3717431c56f830cf141afde957c6410675'],
+  qalun: ['0aa19491ded531f5037231d3cd0900e6787d059a922d5e2f5fa2fb6028368d8e', '8a9e3d5e098d861991022b80c4980f6ecacb540a7218aae0052ba82935238d36'],
+  duri: ['6957cd6c6c4b19bfbc15ac00b36d7ce48a4ac095d83eafd6a3270918fa3057d5', '3a862f8e4ba9b7fd024e2b74981026eb5a901cb292e2b43766795112a35a6b45', 20],
+  susi: ['9fa4d9d8cd6c9a475b3e026109836ae7fd700722b007568a191a07b8cc97b9a3', '307d92fed0c658e4361a522e2907529463831cebfd6c26b805060ab6b28938d1'],
+  bazzi: ['badf3c2fd3fa8202d79b2591752f540d61d9e3230e8cdf4feaa7e3fe4242cc77', 'af5c64eb81cef698f308312ade9a4d3de98a6e3d810aab33b54c7ac51289edf1'],
+}
+if (!existsSync('public/r/qunbul.json')) {
+  const json = async (id, sha) => JSON.parse(await get(`${KFC}/data/riwayat/${id}.json`, sha)), QUN = `${GH}/thetruetruth/quran-data-kfgqpc/281dbbe8eed1370daa5a023b6cd81655cbfd6473/qumbul`
+  const hafs = await json('hafs', 'cd23e73b19bcd2ef69c1e022eb096e679bd131fc7d33e82f15ee16edb5ad706e'); let bazzi
+  const put = (id, doc, font) => { const { pages, to, from } = riwayaPack(doc, hafs); writeFileSync(`public/r/${id}.ttf`, font); writeFileSync(`public/r/${id}.json`, JSON.stringify(pack({ pages, to, from }))) }
+  for (const [id, [sha, font, v = 30]] of Object.entries(RIWAYAT)) { const doc = await json(id, sha); if (id === 'bazzi') bazzi = doc; put(id, doc, await get(`${KFC}/fonts/riwayat/kfgqpc-${id}-v${v}.ttf`, font)) }
+  const rows = JSON.parse(await get(`${QUN}/data/QumbulData_v07.json`, '3a0377bd943def12711b15cc71a65214fb902a5df70240b87df13c7b516a7888'))
+  put('qunbul', qunbulDoc(rows, bazzi), await get(`${QUN}/font/qumbul.7.ttf`, 'a9ca4c7b40a7c295236271dd8559caa4ae45cc226c14ab039b5c1021cbc10c9d'))
 }

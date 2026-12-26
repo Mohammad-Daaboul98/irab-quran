@@ -89,7 +89,7 @@ export function Segmented<T extends string | number>({ value, options, onChange,
 
 /* ---------- اختيار من قائمة: لوح يصعد من الأسفل بدل قائمة المتصفح ---------- */
 export interface Option { value: string; label: string; sub?: string }
-function Options({ value, options, onChange, find }: { value: string; options: Option[]; onChange: (v: string) => void; find?: string }) {
+export function Options({ value, options, onChange, find }: { value: string; options: Option[]; onChange: (v: string) => void; find?: string }) {
   const [q, type] = useState(''), k = plain(q), here = useRef<HTMLButtonElement>(null)
   useEffect(() => { here.current?.scrollIntoView({ block: 'center' }) }, [])
   return <>

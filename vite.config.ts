@@ -13,7 +13,8 @@ const offline = (): Plugin => ({
   name: 'offline', apply: 'build',
   transformIndexHtml: html => html.replace('<!--pwa-->', '<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./logo.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="./logo-180.png">'),
   closeBundle() {
-    const files = walk(out).filter(f => !f.endsWith('sw.js')).sort(), hash = createHash('sha256')
+    // الروايات غير حفص تُحمّل عند اختيارها، فلا تثقل أول فتح
+    const files = walk(out).filter(f => !f.endsWith('sw.js') && !/[\\/]r[\\/](?!hafs\.)/.test(f)).sort(), hash = createHash('sha256')
     files.forEach(f => hash.update(f).update(readFileSync(f)))
     const list = ['./', ...files.map(f => './' + relative(out, f).replaceAll('\\', '/'))]
     writeFileSync(join(out, 'sw.js'), readFileSync('src/sw.js', 'utf8').replace('__VERSION__', hash.digest('hex').slice(0, 12)).replace('__FILES__', JSON.stringify(list)))

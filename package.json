@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "build:single": "tsc --noEmit && SINGLE=1 vite build",
     "preview": "vite preview",
-    "test": "node --test --test-concurrency=4 test/app.test.mjs test/audio.test.mjs",
+    "test": "node --test --test-concurrency=4 test/app.test.mjs test/audio.test.mjs test/phone.test.mjs test/riwaya.test.mjs",
     "prepare:data": "node scripts/prepare.mjs"
   },
   "license": "UNLICENSED",

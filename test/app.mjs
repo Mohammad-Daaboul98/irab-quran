@@ -9,10 +9,11 @@ const code = html.slice(open, end), dataAt = html.indexOf('window.__IRAB__='), d
 export const css = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(x => x[1]).join('\n')
 const cut = data.indexOf(';window.__TAFSIR__=')
 export const IRAB = JSON.parse(data.slice(data.indexOf('['), cut)), TAFSIR = JSON.parse(data.slice(data.indexOf('[', cut), data.indexOf(';window.__PAGES__='))), PAGES = JSON.parse(data.slice(data.indexOf(';window.__PAGES__=') + 18).replace('{glyph:', '{"glyph":').replace(',text:', ',"text":').replace(',font:', ',"font":'))
-export async function boot({ idb = new IDBFactory(), hash = '', net = null, hosted = false } = {}) {
+export async function boot({ idb = new IDBFactory(), hash = '', net = null, hosted = false, ua = '' } = {}) {
   const errors = [], vc = new VirtualConsole(); vc.on('jsdomError', e => { if (!/Not implemented/.test(e.message)) errors.push(e.message) }); vc.on('error', e => errors.push(String(e)))
   const dom = new JSDOM('<!doctype html><html lang="ar" dir="rtl"><body><div id="app"></div></body></html>', { url: 'https://app.test/' + hash, runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: vc })
   const w = dom.window
+  if (ua) Object.defineProperty(w.navigator, 'userAgent', { value: ua, configurable: true })
   if (idb) { w.indexedDB = idb; w.IDBKeyRange = IDBKeyRange }
   w.scrollTo = () => {}; w.Element.prototype.scrollIntoView = () => {}; w.structuredClone = structuredClone; w.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }; w.PointerEvent ??= w.MouseEvent; w.File ??= File; w.TextDecoder = TextDecoder; w.TextEncoder = TextEncoder
   w.addEventListener('unhandledrejection', e => errors.push(String(e.reason)))

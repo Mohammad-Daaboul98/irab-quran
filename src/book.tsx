@@ -7,6 +7,7 @@ import { Area, ask, Button, Confirm, Group, Heading, Input, LinkButton, Logo, Pa
 import { ar, COUNTS, SURAS } from './data.ts'
 import { durable, exportAll, importAll, uid, type Example } from './db.ts'
 import { InstallRow } from './install.tsx'
+import { markOf, MISSING, riwayaOf } from './riwaya.ts'
 import { Parts } from './learn.tsx'
 import { VoiceRows } from './listen.tsx'
 import { noteFor, Verse, verseName } from './mushaf.tsx'
@@ -29,8 +30,10 @@ function Notes() {
   return <><Button look="main" size="wide" icon={Plus} onClick={() => noteFor('')}>ملاحظة جديدة</Button>{n.length ? n.map(x => { const [s, v] = x.ref.split(':').map(Number); return <article key={x.id} className={card}><p className="wrap-anywhere whitespace-pre-wrap text-[1.08rem]">{x.text}</p><div className="mt-2 flex flex-wrap items-center gap-1 text-muted-foreground">{x.ref && <LinkButton size="sm" href={`#s-${s}-${v}`}>{verseName(s, v)}</LinkButton>}<span className="me-auto px-2">{when(x.at)}</span><Button look="plain" size="sm" onClick={() => ask('عدّل الملاحظة', x.text, text => void write('notes', { ...x, text }))}>عدّل</Button><Confirm label="احذف" sure="اضغط مرة ثانية للحذف" act={() => void erase('notes', x.id)} /></div></article> }) : <Empty>لا ملاحظات بعد. اكتب واحدة من هنا، أو من أي آية في المصحف.</Empty>}</>
 }
 function Mark({ id, name }: { id: string; name?: string }) {
-  const [s, v] = id.split(':').map(Number), words = useSura(s).data?.[v - 1]
-  return words ? <article className={card}>{name && <h3 className="text-[1.15rem] font-semibold">{name}</h3>}<Verse words={words} s={s} v={v} /><div className="mt-2 flex items-center justify-between"><LinkButton size="sm" href={`#a-${s}-${v}`}>{verseName(s, v)}</LinkButton><Button look="plain" size="sm" onClick={() => void erase('marks', id)}>أزل العلامة</Button></div></article> : null
+  const { s, v, r } = markOf(id), words = useSura(s).data?.[v - 1]
+  // نص الآية هنا نص حفص، فلا نعرضه تحت علامة في رواية أخرى
+  if (r !== 'hafs') return <article className={card}>{name && <h3 className="text-[1.15rem] font-semibold">{name}</h3>}<p className="text-muted-foreground">رواية {riwayaOf(r).name}</p><div className="mt-2 flex items-center justify-between"><LinkButton size="sm" href={`#r-${r}-${s}-${v}`}>{verseName(s, v)}</LinkButton><Button look="plain" size="sm" onClick={() => void erase('marks', id)}>أزل العلامة</Button></div></article>
+  return words ? <article className={card}>{name && <h3 className="text-[1.15rem] font-semibold">{name}</h3>}<Verse words={words} s={s} v={v} /><div className="mt-2 flex items-center justify-between"><LinkButton size="sm" href={`#r-hafs-${s}-${v}`}>{verseName(s, v)}</LinkButton><Button look="plain" size="sm" onClick={() => void erase('marks', id)}>أزل العلامة</Button></div></article> : null
 }
 function Marks() {
   const m = [...useTable('marks')].sort((a, b) => b.at - a.at)
@@ -90,6 +93,8 @@ export function Settings() {
       <li>صفحات المصحف: مصحف المدينة ١٤٤١هـ من مجمع الملك فهد لطباعة المصحف الشريف <Ext to="https://qurancomplex.gov.sa" />، بخط عثمان طه. خط الصفحات QCF4 من مشروع quran-qcf4 <Ext to="https://github.com/MohamadHajjRabee/quran-qcf4" />، يحمّله جهازك من مصدره ولا يعيد التطبيق نشره. وحتى يصل الخط تظهر الأسطر نفسها بخط المجمع العادي.</li>
       <li>الإعراب: Quranic Treebank من NoorBayan، وهو مبني على Quranic Arabic Corpus <Ext to="https://corpus.quran.com" />. المصدر يعطي رموزًا، والتطبيق يصوغها جملًا عربية بقواعد ثابتة.</li>
       <li>التلاوات وصوت الكلمات: من Quran Foundation <Ext to="https://quran.com" />، وتسجيلات الحصري وأيمن سويد من EveryAyah <Ext to="https://everyayah.com" /> عبر خوادمها. الحقوق للقراء الكرام وأصحاب التسجيلات، والتطبيق لا يعيد نشرها.</li>
+      <li>الروايات الأخرى: نص كل رواية وخطها وصفحاتها من مجمع الملك فهد <Ext to="https://qurancomplex.gov.sa" /> كما نشرها، بلا تغيير. نص قنبل منشور آيةً آية، فأسطره موزّعة على مواضع مصحف البزي، وهي المواضع نفسها في المصحفين. وأرقام الآيات المقابلة في حفص يحسبها التطبيق بمطابقة الكلمات.</li>
+      <li>تلاوات الروايات الأخرى: من MP3Quran <Ext to="https://mp3quran.net" />، تُسمع من خوادمهم ولا يعيد التطبيق نشرها. وبقي من القراءات السبع {MISSING}: لم نجد لها نصًا منشورًا من جهة معروفة.</li>
       <li>التفسير: {TAFSIR.name}، {TAFSIR.by}، من موسوعة القرآن الكريم <Ext to="https://quranenc.com" />، الإصدار {TAFSIR.version}. النص كما نشروه بلا أي تغيير.</li>
       <li>علامة الإعراب (الضمة، الواو، وغيرهما) يحسبها التطبيق من شكل الكلمة وحالتها في المصدر.</li>
       <li>حيث لا يذكر المصدر موقع الكلمة أو يناقض نفسه تجد تنبيهًا، ولا يكمله التطبيق من عنده. وثلاث كلمات صُحّحت يدويًا، ومكتوب عندها ذلك.</li>

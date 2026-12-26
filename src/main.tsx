@@ -17,6 +17,7 @@ import { InstallCard, onPhone, watchInstall } from './install.tsx'
 import { LessonList, LessonPage, Practice, useDue } from './learn.tsx'
 import { Mushaf } from './leaf.tsx'
 import { LAST } from './pages.ts'
+import { own, riwayaOf, useRiwaya } from './riwaya.ts'
 import { LESSONS } from './lessons.ts'
 import { Irab, Legend, openVerse, Reader, SOURCE, SuraList, Verse, verseName } from './mushaf.tsx'
 import { loadSettings, qc, useSetting, useSura, useTable } from './query.ts'
@@ -24,7 +25,7 @@ import { cn, count, route, sheet, showSheet, TABS, toast } from './ui.ts'
 
 const DAILY: [number, number][] = [[1, 5], [112, 1], [110, 1], [94, 5], [108, 1], [103, 2], [97, 1], [87, 1], [55, 60], [20, 114], [93, 5], [96, 1], [99, 7], [113, 1], [95, 4], [114, 1], [1, 2], [23, 1], [26, 80], [36, 58], [39, 36], [53, 39], [54, 17], [55, 13], [57, 3], [61, 13], [68, 4], [76, 9], [89, 27], [91, 9], [94, 6]]
 function Home() {
-  const [name] = useSetting('name', ''), [last] = useSetting('last', ''), [hidden, hide] = useSetting('noinstall', false), wait = useDue(), done = new Set(useTable('progress').map(p => p.id)), next = LESSONS.find(l => !done.has(l.id))
+  const rw = useRiwaya(), [name] = useSetting('name', ''), [last] = useSetting(own('last', rw.id), ''), [hidden, hide] = useSetting('noinstall', false), wait = useDue(), done = new Set(useTable('progress').map(p => p.id)), next = LESSONS.find(l => !done.has(l.id))
   const [s, v] = DAILY[new Date().getDate() - 1] ?? [1, 5], words = useSura(s).data?.[v - 1], [w, focus] = useState(1), [ls, lv] = last.split(':').map(Number)
   return <Page title={name ? `أهلًا ${name}` : 'إعراب'} logo ready={!!words} className="home" actions={<LinkButton look="glass" size="icon" icon={Settings2} aria-label="الإعدادات" href="#settings" />}>
     {!hidden && onPhone() && <div className="mb-4"><InstallCard onHide={() => hide(true)} /></div>}
@@ -51,6 +52,8 @@ function screen(hash: string): ReactNode {
   if (hash.startsWith('l-')) return <LessonPage id={hash.slice(2)} />
   const a = /^a-(\d+)-(\d+)$/.exec(hash), page = /^page-(\d+)$/.exec(hash)
   if (a && +a[1] >= 1 && +a[1] <= 114) return <Mushaf ayah={[+a[1], Math.min(Math.max(+a[2], 1), COUNTS[+a[1] - 1])]} />
+  const other = /^r-([a-z]+)-(\d+)-(\d+)$/.exec(hash)
+  if (other && +other[2] >= 1 && +other[2] <= 114) return <Mushaf key={hash} spot={{ r: riwayaOf(other[1]).id, s: +other[2], v: Math.max(+other[3], 1) }} />
   if (page) return <Mushaf page={Math.min(Math.max(+page[1], 1), LAST)} />
   if (hash === 'mushaf') return <Mushaf />
   if (hash === 'index') return <SuraList />
@@ -69,12 +72,12 @@ class Guard extends Component<{ children: ReactNode }, { e: Error | null }> {
 
 /* ---------- شريط الأقسام والمشغّل ---------- */
 const NAV: [string, typeof House][] = [['الرئيسية', House], ['المصحف', BookOpenText], ['الدروس', GraduationCap], ['التمرين', ListChecks], ['دفتري', NotebookPen]]
-const section = (h: string): number => (/^(s-|a-|page-|index$)/.test(h) ? 1 : /^l-/.test(h) ? 2 : h === 'exam' ? 3 : Math.max(TABS.indexOf(h.split('-')[0]), 0))
+const section = (h: string): number => (/^(s-|a-|r-|page-|index$)/.test(h) ? 1 : /^l-/.test(h) ? 2 : h === 'exam' ? 3 : Math.max(TABS.indexOf(h.split('-')[0]), 0))
 function TabBar({ hash }: { hash: string }) {
   const at = section(hash)
   return <nav className="tabbar glass" aria-label="أقسام التطبيق"><span className="lens" aria-hidden style={{ '--i': at } as React.CSSProperties} />{NAV.map(([t, Icon], i) => <a key={t} href={`#${TABS[i]}`} aria-current={i === at ? 'page' : undefined}><Icon className="size-6.5" strokeWidth={i === at ? 2.3 : 1.8} aria-hidden /><span>{t}</span></a>)}</nav>
 }
-const name = (t: { s: number; v: number; basmala?: boolean }): string => (t.basmala ? `${SURAS[t.s - 1]}، البسملة` : `${SURAS[t.s - 1]}، آية ${ar(t.v)}`)
+const name = (t: { s: number; v: number; basmala?: boolean; whole?: boolean }): string => (t.whole ? SURAS[t.s - 1] : t.basmala ? `${SURAS[t.s - 1]}، البسملة` : `${SURAS[t.s - 1]}، آية ${ar(t.v)}`)
 function MiniPlayer() {
   const p = useStore(player), t = p.track
   if (!t || !showsBar(p)) return null
@@ -90,9 +93,9 @@ function FullPlayer() {
   return <div className="grid gap-6 pb-2 text-center">
     <div className="night lines rounded-[2rem] px-5 py-8"><p className="text-[1.7rem] font-semibold">{t ? name(t) : 'توقفت التلاوة'}</p><p className="mt-1 text-muted-foreground">{t?.text ?? p.reciter.name}</p>{p.key.startsWith('i') && <p className="mt-3 text-[.92rem] text-muted-foreground">الكلمة من تسجيل الكلمات، والشرح بصوت آلي من جهازك</p>}</div>
     <div dir="ltr" className="flex items-center justify-center gap-6"><Button size="icon" className="size-15!" icon={SkipBack} aria-label="الآية السابقة" disabled={!p.prev} onClick={() => jump(-1)} /><Button look="main" size="icon" className="size-20! text-[1.5rem]" icon={p.on ? Pause : Play} aria-label={p.on ? 'إيقاف مؤقت' : 'تشغيل'} disabled={!t} onClick={toggle} /><Button size="icon" className="size-15!" icon={SkipForward} aria-label="الآية التالية" disabled={!p.next} onClick={() => jump(1)} /></div>
-    {!p.key.startsWith('i') && <Button look={p.repeat ? 'main' : 'soft'} icon={Repeat} aria-pressed={p.repeat} onClick={() => setRepeat(!p.repeat)}>كرّر الآية</Button>}
+    {!p.key.startsWith('i') && <Button look={p.repeat ? 'main' : 'soft'} icon={Repeat} aria-pressed={p.repeat} onClick={() => setRepeat(!p.repeat)}>{t?.whole ? 'كرّر السورة' : 'كرّر الآية'}</Button>}
     <Segmented label="السرعة" value={p.rate} options={[[1, 'عادية'], [0.75, 'أبطأ'], [0.5, 'بطيئة جدًا']]} onChange={setRate} />
-    <Group className="bg-secondary/60!"><Row icon={Mic} title="القارئ" value={p.reciter.name} end={<ChevronsUpDown className="size-4.5 text-muted-foreground" aria-hidden />} onClick={pickReciter} /></Group>
+    <Group className="bg-secondary/60!"><Row icon={Mic} title="القارئ" value={p.reciter.name} end={p.guest ? undefined : <ChevronsUpDown className="size-4.5 text-muted-foreground" aria-hidden />} onClick={p.guest ? undefined : pickReciter} /></Group>
   </div>
 }
 /** أثناء القراءة يختفي الشريط عند النزول ويعود عند الصعود */
@@ -107,7 +110,7 @@ function useTuck(hash: string): boolean {
   return tuck
 }
 function App() {
-  const { hash, move } = useStore(route), leafy = /^(mushaf$|a-|page-)/.test(hash), tuck = useTuck(hash) || leafy, bar = showsBar(useStore(player)), open = useStore(sheet)?.open
+  const { hash, move } = useStore(route), leafy = /^(mushaf$|a-|r-|page-)/.test(hash), tuck = useTuck(hash) || leafy, bar = showsBar(useStore(player)), open = useStore(sheet)?.open
   useLook()
   return <>
     <main id="main" className={cn(bar && 'with-player', leafy && 'leafy')} inert={open || undefined}><div key={hash.startsWith('book') ? 'book' : hash} className={`screen ${move}`}><Guard key={hash}>{screen(hash)}</Guard></div></main>
