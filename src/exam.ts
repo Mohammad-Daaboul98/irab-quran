@@ -52,11 +52,14 @@ export function item(sura: Sura, s: number, v: number, w: number, i: number): It
       // البدل والتوكيد يختلفان كثيرًا بين الكتب، فنسأل عن الواضح منهما: ما بعد اسم الإشارة، وألفاظ التوكيد
       if (g.rel === 'بدل' && !of.some(y => y.pos === 'DEM')) return null
       if (g.rel === 'توكيد' && !/^(أَجْمَع|كُلّ|نَفْس|جَمِيع)/.test(g.lemma)) return null
+      if (g.kase === 'r' && of.some(y => y.pos === 'DEM' && y.khabar)) base.near.push('خبر المبتدأ')
       const cases = of.map(y => y.kase || (y.khabar ? 'r' : roleCase(y.rel)))
       if (!cases.includes(g.kase)) return null
       // نعت الخبر قد يُعرب خبرًا ثانيًا، ونعت الحال حالًا ثانية
       if (g.rel !== 'معطوف') base.near.push(...of.map(role).filter(x => /^(خبر|حال)/.test(x)))
     }
+    // الخبر المعرفة أو العلم قد يُعرب بدلًا أو مبتدأ ثانيًا، كما في «هو الله» و«ذلك الكتاب»، فنسأل عن الخبر النكرة أو المضاف
+    if (!g.khabar && g.rel === 'خبر' && (g.pos === 'PN' || prev?.pos === 'DET')) return null
     // المبتدأ النكرة بلا إضافة تختلف فيه كتب الإعراب كثيرًا
     if (g.khabar && g.pos !== 'PN' && prev?.pos !== 'DET' && !words.some(x => x.segs.some(y => y.rel === 'مضاف إليه' && y.ref === `${v}:${w}`))) return null
     const st = RULE[g.kase], full = g.khabar ? 'مبتدأ' : roleText(g.rel, g), signLesson = les.find(x => /^(muthanna|jms|jmsf|asma5|mamnu|muqaddar)$/.test(x)) ?? 'asliya'
