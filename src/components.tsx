@@ -99,7 +99,10 @@ function Options({ value, options, onChange, find }: { value: string; options: O
   </>
 }
 export const pick = (label: string, value: string, options: Option[], onChange: (v: string) => void, find?: string): void => showSheet(label, <Options {...{ value, options, onChange, find }} />)
-export const pickReciter = (): void => pick('القارئ', String(player.get().reciter.id), RECITERS.map(r => { const [label, sub] = r.name.split('، '); return { value: String(r.id), label, sub } }), v => setReciter(+v))
+export const pickReciter = (): void => showSheet('القارئ', <>
+  <p className="mb-3 px-1 text-[.95rem] text-muted-foreground">القارئ الذي تختاره يتلو الآيات والسور. أما الكلمة وحدها وسماع إعرابها فمن تسجيل كلمات واحد مع كل القراء.</p>
+  <Options value={String(player.get().reciter.id)} options={RECITERS.map(r => { const [label, sub] = r.name.split('، '); return { value: String(r.id), label, sub: r.plain ? 'بلا تلوين الكلمة أثناء التلاوة' : sub } })} onChange={v => setReciter(+v)} />
+</>)
 export function PickRow({ label, value, options, onChange, find, icon }: { label: string; value: string; options: Option[]; onChange: (v: string) => void; find?: string; icon?: LucideIcon }) {
   return <Row icon={icon} title={label} value={options.find(o => o.value === value)?.label} label={label} end={<ChevronsUpDown className="size-4.5 shrink-0 text-muted-foreground" aria-hidden />} onClick={() => pick(label, value, options, onChange, find)} />
 }

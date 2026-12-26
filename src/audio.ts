@@ -4,11 +4,13 @@ import { qc, setSetting } from './query.ts'
 import { createStore, toast } from './ui.ts'
 import { hush, initVoice, primeVoice, speak, wordParts } from './voice.ts'
 /** التلاوات تأتي من الإنترنت من Quran Foundation. لا يُحفظ منها شيء على الجهاز إلا سورة طلب المستخدم حفظها */
-export interface Reciter { id: number; name: string; base: string }
+/** id رقم القارئ في Quran Foundation. plain: قارئ ليس في واجهتها، فلا مواضع كلمات لتلاوته ولا يتلوّن مكان القراءة داخل الآية */
+export interface Reciter { id: number; name: string; base: string; plain?: boolean }
 const Q = 'https://verses.quran.com/', M = 'https://mirrors.quranicaudio.com/everyayah/'
 export const RECITERS: Reciter[] = [
   { id: 6, name: 'محمود خليل الحصري', base: `${M}Husary_64kbps/` },
   { id: 12, name: 'الحصري، المصحف المعلّم', base: `${M}Husary_Muallim_128kbps/` },
+  { id: 1001, name: 'أيمن سويد', base: `${M}Ayman_Sowaid_64kbps/`, plain: true },
   { id: 9, name: 'محمد صديق المنشاوي، مرتل', base: `${Q}Minshawi/Murattal/mp3/` },
   { id: 8, name: 'محمد صديق المنشاوي، مجوّد', base: `${Q}Minshawi/Mujawwad/mp3/` },
   { id: 2, name: 'عبد الباسط عبد الصمد، مرتل', base: `${Q}AbdulBaset/Murattal/mp3/` },
@@ -150,7 +152,7 @@ export function play(tracks: Track[], id: string): void {
   if (!tracks.length) return
   list = tracks; key = id; repeat = false; missed = -9; deaf = false; timing = null
   const s = tracks[0].s
-  if (!tracks[0].w && navigator.onLine !== false) getTimings(reciter.id, s).then(t => { if (key === id && list[0]?.s === s) timing = t }, () => undefined)
+  if (!tracks[0].w && !reciter.plain && navigator.onLine !== false) getTimings(reciter.id, s).then(t => { if (key === id && list[0]?.s === s) timing = t }, () => undefined)
   void load(0)
 }
 export function stop(): void { turn++; if (talking) hush(); talking = false; list = []; key = ''; said = ''; timing = null; if (el) { el.onerror = null; el.pause(); el.removeAttribute('src') } if (blob) { URL.revokeObjectURL(blob); blob = '' } clearMarks('say'); clearMarks('playing'); changed() }

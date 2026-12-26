@@ -48,8 +48,9 @@ location /assets/ { add_header Cache-Control "public, max-age=31536000, immutabl
 
 ## الصوت
 
-- `src/audio.ts` فيه القراء والروابط والمشغّل. التلاوات من خوادم Quran Foundation، ومنها نسختا الحصري من EveryAyah. لا ينشر التطبيق أي ملف صوت بنفسه.
+- `src/audio.ts` فيه القراء والروابط والمشغّل. التلاوات من خوادم Quran Foundation، ومنها نسختا الحصري وتسجيل أيمن سويد من EveryAyah. لا ينشر التطبيق أي ملف صوت بنفسه.
 - صوت الكلمة: `audio.qurancdn.com/wbw/SSS_VVV_WWW.mp3`، والرقم الأخير ترتيب الكلمة في الآية. لا تأخذ الرابط من `audio_url` في واجهة `api.quran.com/api/v4`، لأنه يعدّ علامات الوقف كلمات فيعطي الكلمة المجاورة.
+- صوت الكلمة تسجيل واحد مع كل القراء، والتطبيق يقول ذلك عند اختيار القارئ. تسجيل أيمن سويد (`Ayman_Sowaid_64kbps`، ‏6236 ملفًا، ملف لكل آية) ليس في واجهة Quran Foundation، فلا تتلوّن الكلمات أثناء تلاوته (`plain` في `RECITERS`).
 - كلمات قليلة بلا ملف في المصدر، والتطبيق يتجاوزها وينبّه.
 - البسملة تُشغّل من أول الفاتحة قبل كل سورة إلا الفاتحة والتوبة.
 - «احفظ صوت السورة» يضع ملفاتها في Cache Storage على جهاز المستخدم. لا يعمل ذلك في نسخة الملف الواحد.
@@ -177,6 +178,6 @@ python3 -I scripts/build_data.py Quranic.csv quran-uthmani.txt public
 
 - الإعراب: Quranic Treebank من NoorBayan (https://github.com/NoorBayan/Quranic). ملفاته مفتوحة الرخصة، لكنه مبني على Quranic Arabic Corpus (https://corpus.quran.com)، وشروطه للبحث والاستعمال غير التجاري. خذ إذنًا قبل أي استعمال تجاري.
 - نص القرآن: مشروع تنزيل (https://tanzil.net) عبر quran-text من Quran Academy. يُسمح باستعماله مع ذكر المصدر، ويُمنع تغيير النص.
-- التلاوات وصوت الكلمات: Quran Foundation (https://quran.com)، وتسجيلات الحصري من EveryAyah، ولم نجد لها رخصة مكتوبة. الحقوق للقراء وأصحاب التسجيلات.
+- التلاوات وصوت الكلمات: Quran Foundation (https://quran.com)، وتسجيلات الحصري وأيمن سويد من EveryAyah (https://everyayah.com)، ولم نجد لها رخصة مكتوبة. الحقوق للقراء وأصحاب التسجيلات.
 - الخطوط: Amiri Quran وIBM Plex Sans Arabic، برخصة SIL OFL 1.1، وتأتي من حزمتي `@fontsource`.
 - الدروس وصياغة الإعراب كُتبت لهذا التطبيق، ولم يراجعها مختص.

@@ -72,7 +72,7 @@ function MiniPlayer() {
   const p = useStore(player), t = p.track
   if (!t || !showsBar(p)) return null
   return <div className="player glass" role="region" aria-label="مشغّل التلاوة">
-    <button type="button" className="min-w-0 flex-1 ps-2 text-start" onClick={() => showSheet('التلاوة', <FullPlayer />)}><b className="block truncate font-semibold">{name(t)}</b><span className="block truncate text-[.92rem]">{t.text ?? (t.w ? 'الكلمة بصوت القارئ' : p.reciter.name)}</span></button>
+    <button type="button" className="min-w-0 flex-1 ps-2 text-start" onClick={() => showSheet('التلاوة', <FullPlayer />)}><b className="block truncate font-semibold">{name(t)}</b><span className="block truncate text-[.92rem]">{t.text ?? (t.w ? 'من تسجيل الكلمات' : p.reciter.name)}</span></button>
     <Button look="plain" size="icon" className="text-foreground!" icon={p.on ? Pause : Play} aria-label={p.on ? 'إيقاف مؤقت' : 'تشغيل'} onClick={toggle} />
     <Button look="plain" size="icon" className="text-foreground!" icon={SkipForward} aria-label="التالية" disabled={!p.next} onClick={() => jump(1)} />
     <Button look="plain" size="icon" className="text-foreground!" icon={X} aria-label="أغلق المشغّل" onClick={stop} />
@@ -81,7 +81,7 @@ function MiniPlayer() {
 function FullPlayer() {
   const p = useStore(player), t = p.track
   return <div className="grid gap-6 pb-2 text-center">
-    <div className="night lines rounded-[2rem] px-5 py-8"><p className="text-[1.7rem] font-semibold">{t ? name(t) : 'توقفت التلاوة'}</p><p className="mt-1 text-muted-foreground">{t?.text ?? p.reciter.name}</p>{p.key.startsWith('i') && <p className="mt-3 text-[.92rem] text-muted-foreground">القرآن بصوت القارئ، والشرح بصوت آلي من جهازك</p>}</div>
+    <div className="night lines rounded-[2rem] px-5 py-8"><p className="text-[1.7rem] font-semibold">{t ? name(t) : 'توقفت التلاوة'}</p><p className="mt-1 text-muted-foreground">{t?.text ?? p.reciter.name}</p>{p.key.startsWith('i') && <p className="mt-3 text-[.92rem] text-muted-foreground">الكلمة من تسجيل الكلمات، والشرح بصوت آلي من جهازك</p>}</div>
     <div dir="ltr" className="flex items-center justify-center gap-6"><Button size="icon" className="size-15!" icon={SkipBack} aria-label="الآية السابقة" disabled={!p.prev} onClick={() => jump(-1)} /><Button look="main" size="icon" className="size-20! text-[1.5rem]" icon={p.on ? Pause : Play} aria-label={p.on ? 'إيقاف مؤقت' : 'تشغيل'} disabled={!t} onClick={toggle} /><Button size="icon" className="size-15!" icon={SkipForward} aria-label="الآية التالية" disabled={!p.next} onClick={() => jump(1)} /></div>
     {!p.key.startsWith('i') && <Button look={p.repeat ? 'main' : 'soft'} icon={Repeat} aria-pressed={p.repeat} onClick={() => setRepeat(!p.repeat)}>كرّر الآية</Button>}
     <Segmented label="السرعة" value={p.rate} options={[[1, 'عادية'], [0.75, 'أبطأ'], [0.5, 'بطيئة جدًا']]} onChange={setRate} />

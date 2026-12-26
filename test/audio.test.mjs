@@ -36,6 +36,12 @@ test('حفظ صوت سورة: يكمل من مكانه، ويعمل والشبك
   await a.go('settings', '#nm'); await a.until(() => a.btn('احذف الصوت')); assert.match(a.$('.page').textContent, /الإخلاص، محمود خليل الحصري/); a.btn('احذف الصوت').click(); (await a.until(() => a.btn('اضغط مرة ثانية للحذف'))).click()
   await a.until(() => net.store.size === 0); assert.deepEqual(a.errors, []); a.close()
 })
+test('أيمن سويد: يُختار ويُسمع ويُحفظ، ولا تُطلب مواضع كلمات لا يملكها المصدر', async () => {
+  const S = 'https://mirrors.quranicaudio.com/everyayah/Ayman_Sowaid_64kbps/', net = { api: () => { throw new Error('لا يجب أن يُطلب') } }, a = await boot({ net, hosted: true })
+  await a.go('settings', '#nm'); a.btn('القارئ').click(); const row = await a.until(() => a.$$('.sheet [role=option]').find(x => /أيمن سويد/.test(x.textContent))); assert.match(a.$('.sheet').textContent, /تسجيل كلمات واحد/); row.click(); await pause(60)
+  await a.go('s-112', '#v4'); a.btn('احفظ صوت السورة').click(); await a.until(() => /حُفظ الصوت/.test(a.$('#toast')?.textContent)); assert.deepEqual([...net.asked].filter(u => /mp3$/.test(u)).sort(), ['001001', '112001', '112002', '112003', '112004'].map(x => `${S}${x}.mp3`)); assert.ok(![...net.asked].some(u => u.includes('recitations')))
+  await a.go('s-113', '#v5'); a.btn('اسمع السورة').click(); await a.until(() => a.played.length === 1); a.w.__audios[0].end(); await a.until(() => a.played.at(-1) === S + '113001.mp3'); assert.ok(a.$('#v1.playing')); assert.deepEqual(a.errors, []); a.close()
+})
 test('كلمة بلا ملف في المصدر: تُتجاوز في «كلمة كلمة»، وتُنبّه وحدها', async () => {
   const net = { bad: u => u.endsWith('079_001_002.mp3') || u.endsWith('112_001_002.mp3') }, a = await boot({ net }); await a.go('s-112', '#v4'); (await a.until(() => a.btn('إعراب الآية', a.$('#v1')))).click(); await a.until(() => a.btn('كلمة كلمة')); a.btn('كلمة كلمة').click(); await a.until(() => a.played.length === 1)
   a.w.__audios[0].end(); await a.until(() => a.played.length === 2); assert.deepEqual(a.played, [W + '112_001_001.mp3', W + '112_001_003.mp3']); a.btn('أوقف الصوت').click(); a.btn('إغلاق').click(); await a.until(() => !a.$('.sheet'))
