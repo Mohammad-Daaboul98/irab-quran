@@ -75,3 +75,28 @@ test('زر الرجوع يغلق اللوح أولًا ثم يرجع شاشة، 
   a.w.history.back(); await a.until(() => a.w.location.hash === '#s-2'); a.w.history.back(); await a.until(() => a.$('.suras')); await a.go('quiz', '.check'); a.btn('من أين الآيات؟').click(); await a.until(() => a.$$('.sheet [role=option]').length === 115)
   a.type(a.$('.sheet input'), 'الكهف'); await a.until(() => a.$$('.sheet [role=option]').length === 1); a.$('.sheet [role=option]').click(); await a.until(() => /الكهف/.test(a.btn('من أين الآيات؟').textContent)); assert.deepEqual(a.errors, []); a.close()
 })
+
+const wait = ms => new Promise(r => setTimeout(r, ms))
+const answer = async (a, pickOne) => {
+  for (let i = 0; i < 12 && a.$('.pickone'); i++) { const slot = a.$('.pickone').closest('[data-slot]').dataset.slot, o = a.$$('.pickone'); pickOne(slot, o).click(); await wait(8) }
+}
+test('امتحان الإعراب: يصحّح كل جزء وحده، ويعطي علامة من عشرة وقائمة الأخطاء، ويحفظ العلامة', async () => {
+  const a = await boot(); let right = 0, total = 0, wrong = 0
+  await a.go('exam', '.page'); (await a.until(() => a.btn('ابدأ الامتحان'))).click()
+  for (let n = 0; n < 5; n++) {
+    await a.until(() => a.$('.exam .pickone')); assert.match(a.$('.count').textContent, /من ٥/); await answer(a, (_, o) => o[0])
+    await a.until(() => !a.btn('صحّح إعرابي').disabled); a.btn('صحّح إعرابي').click(); await a.until(() => a.$('.fixes'))
+    const v = a.$$('.fixes li').map(x => x.dataset.verdict); right += v.filter(x => x === 'right').length; wrong += v.filter(x => x === 'wrong').length; total += v.filter(x => x !== 'near').length
+    for (const li of a.$$('.fixes li[data-verdict=wrong]')) assert.match(li.textContent, /اخترت|لم تجب/)
+    a.$('.main').click(); await wait(20)
+  }
+  await a.until(() => a.$('.score')); const m = right === total ? 10 : Math.min(9.5, Math.round(right / total * 20) / 2), ar = String(m).replace('.', '٫').replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d])
+  assert.equal(a.$('.score').textContent, `${ar} من ١٠`); assert.equal(a.$$('.result .fixes li').length, wrong); if (wrong) assert.ok(a.$('.result a[href^="#l-"]'))
+  await wait(80); const idb = a.idb; assert.deepEqual(a.errors, []); a.close()
+  const b = await boot({ idb }); await b.go('exam', '.marks'); assert.match(b.$('.marks').textContent, new RegExp(`آخر علامة ${ar}`)); await b.go('quiz', '.check'); assert.match(b.$('a[href="#exam"]').textContent, /آخر علامة/); b.close()
+})
+test('امتحان الإعراب: «لا أعرف الباقي» يصحّح الناقص غلطًا، وتغيير النوع يمسح ما بعده', async () => {
+  const a = await boot(); await a.go('exam', '.page'); (await a.until(() => a.btn('ابدأ الامتحان'))).click(); await a.until(() => a.$('.pickone'))
+  a.btn('اسم').click(); await a.until(() => a.btn('مبتدأ')); a.btn('مبتدأ').click(); await wait(10); a.$('[data-slot=type] button').click(); await a.until(() => a.btn('فعل')); a.btn('فعل').click(); await a.until(() => a.btn('ماضٍ')); assert.equal(a.$('[data-slot=role]'), null)
+  a.btn('لا أعرف الباقي، صحّح').click(); await a.until(() => a.$('.fixes')); assert.match(a.$('.fixes').textContent, /لم تجب/); assert.deepEqual(a.errors, []); a.close()
+})

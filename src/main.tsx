@@ -12,6 +12,7 @@ import { Book, applyLook, Settings, useLook } from './book.tsx'
 import { Button, Group, LinkButton, Listen, Page, pickReciter, Row, Segmented, SheetHost, ToastHost, useStore } from './components.tsx'
 import { ar, COUNTS, SURAS } from './data.ts'
 import { durable, openDb, setting } from './db.ts'
+import { Exam } from './exam.tsx'
 import { InstallCard, watchInstall } from './install.tsx'
 import { LessonList, LessonPage, Practice, useDue } from './learn.tsx'
 import { LESSONS } from './lessons.ts'
@@ -48,6 +49,7 @@ function screen(hash: string): ReactNode {
   if (hash === 'mushaf') return <SuraList />
   if (hash === 'lessons') return <LessonList />
   if (hash === 'quiz') return <Practice />
+  if (hash === 'exam') return <Exam />
   if (hash.startsWith('book')) return <Book tab={hash.slice(5) || 'notes'} />
   if (hash === 'settings') return <Settings />
   return <Home />
@@ -60,7 +62,7 @@ class Guard extends Component<{ children: ReactNode }, { e: Error | null }> {
 
 /* ---------- شريط الأقسام والمشغّل ---------- */
 const NAV: [string, typeof House][] = [['الرئيسية', House], ['المصحف', BookOpenText], ['الدروس', GraduationCap], ['التمرين', ListChecks], ['دفتري', NotebookPen]]
-const section = (h: string): number => (/^s-/.test(h) ? 1 : /^l-/.test(h) ? 2 : Math.max(TABS.indexOf(h.split('-')[0]), 0))
+const section = (h: string): number => (/^s-/.test(h) ? 1 : /^l-/.test(h) ? 2 : h === 'exam' ? 3 : Math.max(TABS.indexOf(h.split('-')[0]), 0))
 function TabBar({ hash }: { hash: string }) {
   const at = section(hash)
   return <nav className="tabbar glass" aria-label="أقسام التطبيق"><span className="lens" aria-hidden style={{ '--i': at } as React.CSSProperties} />{NAV.map(([t, Icon], i) => <a key={t} href={`#${TABS[i]}`} aria-current={i === at ? 'page' : undefined}><Icon className="size-6.5" strokeWidth={i === at ? 2.3 : 1.8} aria-hidden /><span>{t}</span></a>)}</nav>

@@ -98,6 +98,8 @@ def sign(row,t,nxt):
         body=full[:full.rfind(b)]
         tanwin=bool(re.search('[\u064b\u08f0]\u0651?$|\u064e\u06e2$',re.sub('','',body)))
     else: tanwin=False
+    # تنوين مقلوب ميمًا قبل الباء: فتحة ثم ميم صغيرة ثم ألف، والفتحة ظاهرة
+    if re.search('\u064e\u0651?\u06e2ا',t): tanwin=True
     nx=nxt is not None
     if row.nominal_case!='_' and pos in('N','PN','ADJ','T','LOC'):
         c={'NOM':'r','ACC':'n','GEN':'j'}[row.nominal_case]
@@ -105,6 +107,7 @@ def sign(row,t,nxt):
         if nx and nxt.pos=='PRON' and nxt.person=='1' and L(nxt.uthmani_token) in('ي',''): return 'cya'
         if letters in('قبل','بعد','حيث') and h=='u' and c!='r': return c+'dz'
         num=row.number; g=row.gender
+        if lem=='لدن' or letters=='عشرة' and h=='a' and c=='j' or letters in('اثنا','اثنتا') and c!='r': return ''
         if num=='D' and re.search('(ان|ا)$',letters) and c=='r': return 'ralif'
         if num=='D' and re.search('(ين|ي)$',letters) and c!='r': return c+'ya2'
         if num=='P' and lem:
@@ -116,7 +119,7 @@ def sign(row,t,nxt):
                 base=re.sub('(ون|ين)$','',lem); st=letters[:-suf].replace('ا','')
                 cand={base.replace('ا','')} if base!=lem else {lem.replace('ا','')}|({lem[:-1].replace('ا','')} if full_ and lem.endswith('ي') else set())
                 if st in cand and (w==(c=='r')): return 'rwaw' if w else c+'ya'
-        if row.lemma_ar and lem in('اب','اخ','حم','ءاب') and letters in('ابو','ابا','ابي','اخو','اخا','اخي') and nx: return {'ابو':'r5','اخو':'r5','ابا':'n5','اخا':'n5','ابي':'j5','اخي':'j5'}[letters] if {'و':'r','ا':'n','ي':'j'}[letters[-1]]==c else ''
+        if row.lemma_ar and lem in('اب','اخ','حم','ءاب') and letters in('ابو','ابا','ابي','اخو','اخا','اخي') and (nx or not tanwin and (row.chapter_id,row.verse_id)!=(26,86)): return {'ابو':'r5','اخو':'r5','ابا':'n5','اخا':'n5','ابي':'j5','اخي':'j5'}[letters] if {'و':'r','ا':'n','ي':'j'}[letters[-1]]==c else ''
         if letters in('ذو','ذا','ذي') and row.lemma_ar.startswith('ذ'): return {'ذو':'r5','ذا':'n5','ذي':'j5'}[letters] if {'ذو':'r','ذا':'n','ذي':'j'}[letters]==c else ''
         if tanwin:
             if b in 'ىی': return c+'mq'
@@ -190,6 +193,9 @@ for i,x in enumerate(rows):
     S=out[x.chapter_id-1]
     while len(S)<x.verse_id: S.append([[d,[]] for d in text[(x.chapter_id,x.verse_id)]] if len(S)+1==x.verse_id else None)
     t=wordsegs[x.tid]; sn=sign(x,t,nxt)
+    # ما فيه «أل» لا يُمنع من الصرف، ففتحته مع الجر تعني خطأ في حالة المصدر
+    pv=before.get(x.tid); odd=sn=='jf' and pv is not None and pv.pos=='DET' and (pv.chapter_id,pv.verse_id,pv.word_id)==(x.chapter_id,x.verse_id,x.word_id)
+    if odd: sn=''
     if x.nominal_case!='_' or x.pos=='V': sg[(x.pos if x.pos=='V' else 'N',x.nominal_case if x.pos!='V' else x.verb_aspect,sn)]+=1
     if not sn and (x.nominal_case!='_' or x.pos=='V'): ns.append((x.location,t,x.nominal_case,x.verb_aspect,x.verb_mood,x.pgn,x.lemma_ar))
     rel=fixrel(x.rel_label_ar); ref='';rt=''
@@ -206,6 +212,11 @@ for i,x in enumerate(rows):
     if kb: k='x' if all(z.location=='_' for z in kb) else '1'
     c=x.nominal_case
     bad=1 if (rel in EXP and c!='_' and c!=EXP[rel] and x.pos in('N','PN','ADJ') and x.constituent_label not in('NS','VS','S','SC','CS') and not k) else 0
+    if odd: bad=1
+    # التابع المقصور لا تظهر حالته، فإن خالفت حالة متبوعه في المصدر ننبّه ولا نعتمدها
+    if not bad and x.pos in('N','PN','ADJ') and sn.endswith('mq') and rel in('صفة','معطوف','بدل','توكيد') and ref and ref!='-':
+        yc=y.nominal_case if y.nominal_case!='_' else EXP.get(fixrel(y.rel_label_ar),'_')
+        if yc!='_' and yc!=c: bad=1
     conf+=bad
     seg=[t if t is not None else x.imlaai_token,x.pos,rel,ref,re.sub('[\u06d6-\u06dc\u06de\u06e9 ]','',rt),N2(x.constituent_label),{'NOM':'r','ACC':'n','GEN':'j'}.get(c,''),
       {'MOOD:JUS':'z','MOOD:SUBJ':'n'}.get(x.verb_mood,''),{'PERF':'p','IMPF':'i','IMPV':'m'}.get(x.verb_aspect,''),1 if x.verb_voice=='PASS' else 0,N2(x.pgn),

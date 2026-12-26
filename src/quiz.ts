@@ -17,7 +17,7 @@ const NOUN = /^(N|PN|ADJ|PRON|DEM|REL|T|LOC|IMPN)$/, HARF = /^(P|CONJ|REM|NEG|EM
 const ROLES = ['فاعل', 'نائب فاعل', 'خبر المبتدأ', 'مفعول به', 'مضاف إليه', 'اسم مجرور', 'نعت', 'حال', 'اسم إن', 'خبر إن', 'اسم كان', 'خبر كان', 'معطوف', 'مفعول مطلق', 'تمييز', 'مبتدأ']
 const NAME: Record<string, string> = { 'خبر': 'خبر المبتدأ', 'مجرور': 'اسم مجرور', 'صفة': 'نعت', 'المفعول لأجله': 'مفعول لأجله', 'بيان': 'عطف بيان' }
 export const roleName = (s: Seg): string => (s.khabar ? 'مبتدأ' : NAME[s.rel] ?? s.rel)
-const strip = (t: string): string => t.replace(/[\u06d6-\u06dc\u06de\u06e9]/g, '')
+export const strip = (t: string): string => t.replace(/[\u06d6-\u06dc\u06de\u06e9]/g, '')
 /** يبني سؤالًا من مقطع، أو لا شيء إن كان المقطع لا يصلح لهذا النوع أو إعرابه غير مؤكد */
 export function build(kind: Kind, sura: Sura, s: number, v: number, w: number, i: number): Question | null {
   const words = sura[v - 1], word = words?.[w - 1], raw = word?.segs[i]

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Check, NotebookPen, RotateCcw, Undo2 } from 'lucide-react'
+import { ArrowLeft, Check, ClipboardCheck, NotebookPen, RotateCcw, Undo2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { playVerse, tone } from './audio.ts'
 import { Button, Group, Heading, LinkButton, Listen, Page, PickRow, Row, Skeleton, Switch } from './components.tsx'
@@ -76,10 +76,11 @@ function Ask({ x, last, onNext }: { x: Question; last: boolean; onNext: (good: b
 export const useDue = () => { useTable('review'); return useQuery({ queryKey: ['db', 'review', 'due'], queryFn: () => due() }).data ?? [] }
 export function Practice() {
   const wait = useDue(), own = useQuery({ queryKey: ['db', 'examples', 'mine'], queryFn: mine }).data
-  const [kinds, setKinds] = useSetting<Kind[]>('kinds', KINDS.map(k => k.id)), [scope, setScope] = useSetting('scope', 0), [qs, run] = useState<Question[] | 'wait' | null>(null)
+  const [kinds, setKinds] = useSetting<Kind[]>('kinds', KINDS.map(k => k.id)), [scope, setScope] = useSetting('scope', 0), [past] = useSetting<{ mark: number }[]>('exams', []), [qs, run] = useState<Question[] | 'wait' | null>(null)
   const begin = async (p: Promise<Question[]>): Promise<void> => { run('wait'); run(await p); scrollTo(0, 0) }
   if (qs) return <Page title="التمرين" actions={<Button look="glass" size="sm" className="h-12" onClick={() => { run(null); void qc.invalidateQueries({ queryKey: ['db', 'review'] }) }}>إنهاء التمرين</Button>}>{qs === 'wait' ? <Skeleton /> : qs.length ? <Runner qs={qs} /> : <p>لا توجد أسئلة تناسب هذا الاختيار. اختر سورة أطول أو نوعًا آخر.</p>}</Page>
   return <Page title="التمرين">
+    <Group className="mb-4"><Row href="#exam" icon={ClipboardCheck} title="امتحان الإعراب" sub={past.length ? `آخر علامة ${ar(past.at(-1)!.mark).replace('.', '٫')} من ١٠` : 'أعرب بنفسك، ونصحّح لك كل جزء، وتأخذ علامة من ١٠'} /></Group>
     {wait.length > 0 ? <section className="review night lines rounded-[2rem] p-6"><h2 className="text-[1.6rem] font-semibold">{ar(wait.length)} للمراجعة اليوم</h2><p className="mt-1 text-muted-foreground">أسئلة أخطأت فيها من قبل. كل إجابة صحيحة تبعد موعدها القادم.</p><Button look="main" className="mt-4" onClick={() => void begin(Promise.all(wait.slice(0, 20).map(r => fromKey(r.id))).then(a => a.filter((x): x is Question => !!x)))}>ابدأ المراجعة</Button></section>
       : <p className="lead rounded-3xl bg-card px-5 py-4">لا شيء للمراجعة اليوم. الأسئلة التي تخطئ فيها تظهر هنا.</p>}
     <Heading>تمرين جديد من القرآن</Heading>
