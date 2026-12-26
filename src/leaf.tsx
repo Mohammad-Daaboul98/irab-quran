@@ -30,7 +30,7 @@ const LineView = memo(function LineView({ line, face, f, sel, now, marked }: { l
   const font = (n: number): React.CSSProperties => ({ fontFamily: face === 'glyph' ? `'${glyphFont(n)}'` : `'${TEXT_FONT}', 'Amiri Quran', serif` })
   if (line[0] === 'h') return <div className="ml head"><span style={font(0)}>{line[2]}</span></div>
   if (line[0] === 'b') return <div className="ml mid"><span style={font(1)}>{line[1]}</span></div>
-  return <div className="ml"><span className="fit" style={font(f)}>{line[1].map(([s, v, t], i) => <span key={`${s}:${v}`} role="button" tabIndex={0} aria-label={verseName(s, v)} data-s={s} data-v={v} className={cn('run', marked.has(`${s}:${v}`) && 'marked', same(now, s, v) && 'now', same(sel, s, v) && 'sel')}>{t}{face === 'text' && i < line[1].length - 1 ? ' ' : ''}</span>)}</span></div>
+  return <div className="ml"><span className={cn('fit', face === 'glyph' && 'glyphs')} style={font(f)}>{line[1].map(([s, v, t], i) => <span key={`${s}:${v}`} role="button" tabIndex={0} aria-label={verseName(s, v)} data-s={s} data-v={v} className={cn('run', marked.has(`${s}:${v}`) && 'marked', same(now, s, v) && 'now', same(sel, s, v) && 'sel')}>{t}{face === 'text' && i < line[1].length - 1 ? ' ' : ''}</span>)}</span></div>
 })
 const LeafView = memo(function LeafView({ p, glyphs, sel, now, marked }: { p: number; glyphs: Pack; sel: Ref | null; now: Ref | null; marked: Set<string> }) {
   const leaf = glyphs.pages[p - 1], face = useFace(leaf), text = useQuery({ ...textQuery, enabled: face === 'text' }).data, box = useRef<HTMLDivElement>(null)
