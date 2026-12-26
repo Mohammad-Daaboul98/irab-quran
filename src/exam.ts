@@ -56,6 +56,9 @@ export function item(sura: Sura, s: number, v: number, w: number, i: number): It
       const cases = of.map(y => y.kase || (y.khabar ? 'r' : roleCase(y.rel)))
       if (!cases.includes(g.kase)) return null
       // نعت الخبر قد يُعرب خبرًا ثانيًا، ونعت الحال حالًا ثانية
+      // المعطوف على مقسم به يصح أن تكون واوه واو قسم، فيكون اسمًا مجرورًا
+      const oath = sura[+at[0] - 1][+at[1] - 1].segs[0]
+      if (g.rel === 'معطوف' && g.kase === 'j' && oath.pos === 'P' && /^[وت]/.test(oath.t)) base.near.push('اسم مجرور')
       if (g.rel !== 'معطوف') base.near.push(...of.map(role).filter(x => /^(خبر|حال)/.test(x)))
     }
     // الخبر المعرفة أو العلم قد يُعرب بدلًا أو مبتدأ ثانيًا، كما في «هو الله» و«ذلك الكتاب»، فنسأل عن الخبر النكرة أو المضاف
