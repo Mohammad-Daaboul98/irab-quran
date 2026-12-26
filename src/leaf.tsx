@@ -40,7 +40,8 @@ const LeafView = memo(function LeafView({ p, glyphs, sel, now, marked }: { p: nu
     const el = box.current; if (!el || !lines) return
     const fit = (): void => {
       const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return
-      const em = Math.min(w / 16.5, h / (Math.max(lines.length, 15) * 1.62) * (matchMedia('(min-width: 64rem)').matches ? 1 : 1.25)); el.style.fontSize = `${em}px`
+      const em = Math.min(w / 16.5, h / (Math.max(lines.length, 15) * 1.5) * (matchMedia('(min-width: 64rem)').matches ? 1 : 1.25)); el.style.fontSize = `${em}px`
+      const row = el.querySelector('.ml:has(.fit)')?.clientHeight; if (row) el.style.setProperty('--row', `${row}px`) // التظليل بارتفاع السطر تمامًا
       if (p < 3) return
       const full = em * 16.1
       el.querySelectorAll<HTMLElement>('.fit').forEach(x => { x.style.transform = ''; x.style.wordSpacing = ''; const n = x.offsetWidth, gaps = (x.textContent ?? '').trim().split(' ').length - 1
@@ -98,7 +99,7 @@ function Panel({ at: [s, v], top, close, tafsir, setTafsir }: { at: Ref; top: bo
   const act = (Icon: typeof Play, label: string, run: () => void, lit = false): React.ReactNode => <button type="button" className={cn('press grid flex-1 place-items-center gap-1 rounded-2xl py-2 text-[.88rem]', lit && 'text-gold')} aria-pressed={lit} onClick={run}><Icon className={cn('size-6', lit && Icon === Bookmark && 'fill-current')} aria-hidden />{label}</button>
   return <section className={cn('ayah-panel glass-thick', top && 'up')} aria-label={`آية ${verseName(s, v)}`}>
     <div className="flex items-center ps-2"><b className="flex-1 text-[1.1rem]">{verseName(s, v)}</b><Button look="plain" size="icon" icon={X} aria-label="أغلق خيارات الآية" onClick={close} /></div>
-    <div className="flex">{act(Play, on ? 'أوقف' : 'اقرأ من هنا', () => { if (on) stop(); else playOn(s, v) }, on)}{act(ScrollText, 'التفسير', () => setTafsir(!tafsir), tafsir)}{act(BookOpenText, 'الإعراب', () => void openVerse(s, v))}{act(Bookmark, 'علامة', () => { if (mark) void erase('marks', mark.id).then(() => toast('أُزيلت العلامة')); else setMark(s, v) }, !!mark)}{act(StickyNote, 'ملاحظة', () => noteFor(`${s}:${v}`), noted)}</div>
+    <div className="flex">{act(Play, on ? 'أوقف' : 'اقرأ من هنا', () => { if (on) stop(); else { playOn(s, v); if (!tafsir) close() } }, on)}{act(ScrollText, 'التفسير', () => setTafsir(!tafsir), tafsir)}{act(BookOpenText, 'الإعراب', () => void openVerse(s, v))}{act(Bookmark, 'علامة', () => { if (mark) void erase('marks', mark.id).then(() => toast('أُزيلت العلامة')); else setMark(s, v) }, !!mark)}{act(StickyNote, 'ملاحظة', () => noteFor(`${s}:${v}`), noted)}</div>
     {tafsir && <div className="panel-tafsir"><Tafsir key={`${s}:${v}`} s={s} v={v} /></div>}
   </section>
 }
