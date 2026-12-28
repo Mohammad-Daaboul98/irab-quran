@@ -4,12 +4,12 @@ import '@fontsource/ibm-plex-sans-arabic/arabic-600.css'
 import '@fontsource/ibm-plex-sans-arabic/latin-400.css'
 import './style.css'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { BookOpenText, ChevronsUpDown, GraduationCap, House, ListChecks, Mic, Pause, Play, Repeat, Settings2, SkipBack, SkipForward, Timer, X, NotebookPen } from 'lucide-react'
+import { BookOpenText, ChevronLeft, ChevronRight, ChevronsUpDown, GraduationCap, House, ListChecks, Mic, NotebookPen, Pause, Play, Repeat, Settings2, SkipBack, SkipForward, Timer, X } from 'lucide-react'
 import { Component, StrictMode, useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { initAudio, jump, player, playRange, playVerse, progress, seekTo, setRate, setRepeat, setRepeatCount, setSleep, showsBar, stop, toggle } from './audio.ts'
 import { Book, applyLook, Settings, useLook } from './book.tsx'
-import { Button, Group, LinkButton, Listen, Page, pick, pickReciter, Row, Segmented, SheetHost, ToastHost, useStore } from './components.tsx'
+import { Button, Group, LinkButton, Listen, Logo, Page, pick, pickReciter, Row, Segmented, SheetHost, ToastHost, useStore } from './components.tsx'
 import { ar, COUNTS, SURAS } from './data.ts'
 import { durable, openDb, setting } from './db.ts'
 import { Exam, type Past } from './exam.tsx'
@@ -21,18 +21,28 @@ import { own, riwayaOf, useRiwaya } from './riwaya.ts'
 import { LESSONS } from './lessons.ts'
 import { Irab, Legend, openVerse, openWord, Reader, SOURCE, SuraList, SyntaxVerse, verseName } from './mushaf.tsx'
 import { loadSettings, qc, useSetting, useSura, useTable } from './query.ts'
-import { cn, count, route, sheet, showSheet, TABS, toast } from './ui.ts'
+import { cn, count, go, route, sheet, showSheet, TABS, toast } from './ui.ts'
 
 const DAILY: [number, number][] = [[1, 5], [112, 1], [110, 1], [94, 5], [108, 1], [103, 2], [97, 1], [87, 1], [55, 60], [20, 114], [93, 5], [96, 1], [99, 7], [113, 1], [95, 4], [114, 1], [1, 2], [23, 1], [26, 80], [36, 58], [39, 36], [53, 39], [54, 17], [55, 13], [57, 3], [61, 13], [68, 4], [76, 9], [89, 27], [91, 9], [94, 6]]
 const RING_LEN = 2 * Math.PI * 15
+const fmtMark = (n: number): string => ar(n).replace('.', '٫')
+function ExamSpark({ marks }: { marks: number[] }) {
+  const recent = marks.slice(-6)
+  if (recent.length < 2) return null
+  const w = 44, h = 18, step = w / (recent.length - 1)
+  const pts = recent.map((m, i) => `${(i * step).toFixed(1)},${(h - 2 - (Math.min(10, Math.max(0, m)) / 10) * (h - 4)).toFixed(1)}`).join(' ')
+  return <svg className="h-[18px] w-[44px] shrink-0 text-gold" viewBox={`0 0 ${w} ${h}`} fill="none" aria-hidden>
+    <polyline points={pts} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+}
 function StudyStrip({ rwId }: { rwId: string }) {
   const rows = useTable('progress'), wait = useDue(), stats = useReviewStats()
   const [past] = useSetting<Past[]>('exams', []), [savedPage] = useSetting(own('page', rwId), 1)
   const mastered = rows.filter(p => p.best >= p.total).length
   const pct = LESSONS.length ? Math.min(1, rows.length / LESSONS.length) : 0
   const lastExam = past.at(-1), bestExam = past.length ? Math.max(...past.map(p => p.mark)) : null
-  const pageNum = Math.min(Math.max(Number(savedPage) || 1, 1), LAST)
-  const fmtMark = (n: number): string => ar(n).replace('.', '٫')
+  const pageNum = Math.min(Math.max(Number(savedPage) || 1, 1), LAST), pagePct = Math.round((pageNum / LAST) * 100)
+  const maxBox = stats?.boxes.length ? Math.max(1, ...stats.boxes) : 1
   return <section className="study-strip mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4" aria-label="ملخص تقدمك">
     <a href="#lessons" className="study-tile press flex items-center gap-2.5 rounded-3xl bg-card px-3.5 py-3">
       <svg className="study-ring size-10 shrink-0 -rotate-90" viewBox="0 0 36 36" aria-hidden>
@@ -41,32 +51,41 @@ function StudyStrip({ rwId }: { rwId: string }) {
       </svg>
       <span className="min-w-0"><b className="block text-[1.05rem] leading-tight">{ar(rows.length)}/{ar(LESSONS.length)}</b><span className="block truncate text-[.85rem] text-muted-foreground">{mastered ? `أتقنت ${ar(mastered)}` : 'الدروس'}</span></span>
     </a>
-    <a href="#quiz" className="study-tile press grid content-center rounded-3xl bg-card px-3.5 py-3">
-      <b className={cn('text-[1.25rem] leading-tight', wait.length > 0 ? 'text-gold' : 'text-good')}>{ar(wait.length)}</b>
-      <span className="truncate text-[.85rem] text-muted-foreground">{wait.length ? 'للمراجعة اليوم' : stats?.total ? `مجدولة: ${ar(stats.total)}` : 'المراجعة'}</span>
+    <a href="#quiz" className="study-tile press flex items-center justify-between gap-2 rounded-3xl bg-card px-3.5 py-3">
+      <span className="min-w-0"><b className={cn('block text-[1.2rem] leading-tight', wait.length > 0 ? 'text-gold' : 'text-good')}>{ar(wait.length)}</b><span className="block truncate text-[.85rem] text-muted-foreground">{wait.length ? 'للمراجعة اليوم' : stats?.total ? `مجدولة: ${ar(stats.total)}` : 'المراجعة'}</span></span>
+      {stats && stats.total > 0 && <span className="flex h-6 shrink-0 items-end gap-[2px]" aria-hidden>{stats.boxes.slice(0, 5).map((n, i) => <span key={i} className={cn('w-1 rounded-full', n > 0 ? 'bg-gold' : 'bg-secondary')} style={{ height: `${Math.max(20, Math.round((n / maxBox) * 100))}%` }} />)}</span>}
     </a>
-    <a href="#exam" className="study-tile press grid content-center rounded-3xl bg-card px-3.5 py-3">
-      <b className="text-[1.25rem] leading-tight">{lastExam ? <>{fmtMark(lastExam.mark)}<span className="text-[.85rem] font-normal text-muted-foreground">/١٠</span></> : '—'}</b>
-      <span className="truncate text-[.85rem] text-muted-foreground">{bestExam !== null ? `الأعلى ${fmtMark(bestExam)}` : 'امتحان الإعراب'}</span>
+    <a href="#exam" className="study-tile press flex items-center justify-between gap-2 rounded-3xl bg-card px-3.5 py-3">
+      <span className="min-w-0"><b className="block text-[1.2rem] leading-tight">{lastExam ? <>{fmtMark(lastExam.mark)}<span className="text-[.82rem] font-normal text-muted-foreground">/١٠</span></> : '—'}</b><span className="block truncate text-[.85rem] text-muted-foreground">{bestExam !== null ? `الأعلى ${fmtMark(bestExam)}` : 'امتحان الإعراب'}</span></span>
+      <ExamSpark marks={past.map(p => p.mark)} />
     </a>
-    <a href="#mushaf" className="study-tile press grid content-center rounded-3xl bg-card px-3.5 py-3">
-      <b className="text-[1.15rem] leading-tight">ص {ar(pageNum)}</b>
-      <span className="truncate text-[.85rem] text-muted-foreground">الجزء {ar(juzOf(pageNum))}</span>
+    <a href="#mushaf" className="study-tile press grid content-center gap-1.5 rounded-3xl bg-card px-3.5 py-3">
+      <span className="flex items-baseline justify-between gap-1"><b className="text-[1.1rem] leading-tight">ص {ar(pageNum)}</b><span className="text-[.8rem] text-muted-foreground">ج {ar(juzOf(pageNum))}</span></span>
+      <span className="h-1.5 w-full overflow-hidden rounded-full bg-secondary" aria-hidden><span className="block h-full rounded-full bg-gold transition-[width] duration-500" style={{ width: `${Math.max(2, pagePct)}%` }} /></span>
     </a>
   </section>
 }
 function Home() {
   const rw = useRiwaya(), [name] = useSetting('name', ''), [last] = useSetting(own('last', rw.id), ''), [hidden, hide] = useSetting('noinstall', false), wait = useDue(), done = new Set(useTable('progress').map(p => p.id)), next = LESSONS.find(l => !done.has(l.id))
   const [s, v] = DAILY[new Date().getDate() - 1] ?? [1, 5], words = useSura(s).data?.[v - 1], [w, focus] = useState(1), [ls, lv] = last.split(':').map(Number)
-  return <Page title={name ? `أهلًا ${name}` : 'إعراب'} logo ready={!!words} className="home" actions={<LinkButton look="glass" size="icon" icon={Settings2} aria-label="الإعدادات" href="#settings" />}>
+  const hr = new Date().getHours(), greet = name ? `أهلًا ${name}` : hr >= 5 && hr < 12 ? 'صباح الخير' : hr >= 18 || hr < 5 ? 'مساء الخير' : 'إعراب'
+  const sub = name ? 'وِردك اليومي في فهم القرآن ونحوه' : 'المصحف ودروس النحو وإعراب كل كلمة بلا إنترنت'
+  return <Page title={greet} sub={sub} logo ready={!!words} className="home" actions={<LinkButton look="glass" size="icon" className="lg:hidden" icon={Settings2} aria-label="الإعدادات" href="#settings" />}>
     {!hidden && onPhone() && <div className="mb-4"><InstallCard onHide={() => hide(true)} /></div>}
-    {words && <section className="hero night lines overflow-hidden rounded-[2rem] px-5 pt-5 pb-4">
-      <p className="text-muted-foreground">آية اليوم، {verseName(s, v)}</p>
-      <SyntaxVerse words={words} s={s} v={v} focus={w} onWord={focus} className="hero-verse my-2" />
-      <Legend className="mb-2 text-[.95rem]" />
+    {words && <section className="hero night lines rounded-[2rem] px-5 pt-5 pb-4">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[.95rem] text-muted-foreground">آية اليوم، <b className="font-semibold text-foreground">{verseName(s, v)}</b></p>
+        <div className="flex items-center gap-1" role="group" aria-label="التنقل بين كلمات آية اليوم">
+          <button type="button" aria-label="الكلمة السابقة في آية اليوم" disabled={w <= 1} onClick={() => focus(x => Math.max(1, x - 1))} className="glass press grid size-8 place-items-center rounded-full disabled:opacity-35"><ChevronRight className="size-4" aria-hidden /></button>
+          <span className="min-w-10 text-center text-[.82rem] text-muted-foreground">{ar(w)}/{ar(words.length)}</span>
+          <button type="button" aria-label="الكلمة التالية في آية اليوم" disabled={w >= words.length} onClick={() => focus(x => Math.min(words.length, x + 1))} className="glass press grid size-8 place-items-center rounded-full disabled:opacity-35"><ChevronLeft className="size-4" aria-hidden /></button>
+        </div>
+      </div>
+      <SyntaxVerse words={words} s={s} v={v} focus={w} onWord={focus} className="hero-verse my-2.5" />
+      <Legend className="mb-2 text-[.92rem]" />
       <div key={w} className="swap min-h-36 border-t border-border" aria-live="polite"><Irab word={words[w - 1]} at={`${s}:${v}:${w}`} onRef={(fv, fw) => { if (fv === v) focus(fw); else void openWord(s, fv, fw) }} /></div>
-      <p className="source text-[.92rem] text-muted-foreground">مصدر الإعراب: {SOURCE}</p>
-      <div className="mt-3 grid grid-cols-2 gap-2.5"><Listen look="main" label="اسمع الآية" icon={Play} id={`v${s}:${v}`} act={() => playVerse(s, v)} /><Button look="glass" onClick={() => void openVerse(s, v)}>إعراب الآية</Button></div>
+      <p className="source text-[.9rem] text-muted-foreground">مصدر الإعراب: {SOURCE}</p>
+      <div className="mt-3.5 grid grid-cols-2 gap-2.5"><Listen look="main" className="px-3! text-[.96rem] whitespace-nowrap" label="اسمع الآية" icon={Play} id={`v${s}:${v}`} act={() => playVerse(s, v)} /><Button look="glass" className="px-3! text-[.96rem] whitespace-nowrap" onClick={() => void openVerse(s, v)}>إعراب الآية</Button></div>
     </section>}
     {!hidden && !onPhone() && <InstallCard onHide={() => hide(true)} />}
     <StudyStrip rwId={rw.id} />
@@ -114,16 +133,23 @@ const fmtTime = (s: number): string => { const t = Math.max(0, Math.floor(s)), m
 function SeekBar() {
   const { cur, dur } = useStore(progress)
   if (!(dur > 0)) return null
-  return <div dir="ltr" className="grid gap-1 px-1"><input type="range" min={0} max={dur} step={0.5} value={Math.min(cur, dur)} aria-label="موضع التلاوة" className="seek-range w-full accent-primary" onChange={e => seekTo(+e.target.value)} /><div className="flex justify-between text-[.85rem] text-muted-foreground"><span>{fmtTime(cur)}</span><span>{fmtTime(dur)}</span></div></div>
+  const pct = `${Math.min(100, Math.max(0, (cur / dur) * 100)).toFixed(2)}%`
+  return <div dir="ltr" className="grid gap-1 px-1"><input type="range" min={0} max={dur} step={0.5} value={Math.min(cur, dur)} aria-label="موضع التلاوة" className="seek-range w-full" style={{ '--pct': pct } as React.CSSProperties} onChange={e => seekTo(+e.target.value)} /><div className="flex justify-between text-[.85rem] text-muted-foreground"><span>{fmtTime(cur)}</span><span>{fmtTime(dur)}</span></div></div>
+}
+function MiniProg() {
+  const { cur, dur } = useStore(progress)
+  if (!(dur > 0)) return null
+  return <span className="mini-prog" aria-hidden><span style={{ width: `${Math.min(100, Math.max(0, (cur / dur) * 100)).toFixed(1)}%` }} /></span>
 }
 function MiniPlayer() {
   const p = useStore(player), t = p.track
   if (!t || !showsBar(p)) return null
   return <div className="player glass" role="region" aria-label="مشغّل التلاوة">
-    <button type="button" className="min-w-0 flex-1 ps-2 text-start" onClick={() => showSheet('التلاوة', <FullPlayer />)}><b className="block truncate font-semibold">{name(t)}</b><span className="block truncate text-[.92rem]">{t.text ?? (t.w ? 'من تسجيل الكلمات' : p.reciter.name)}</span></button>
+    <button type="button" className="min-w-0 flex-1 ps-2 text-start" onClick={() => showSheet('التلاوة', <FullPlayer />)}><b className="block truncate font-semibold">{name(t)}</b><span className="block truncate text-[.92rem] text-muted-foreground">{t.text ?? (t.w ? 'من تسجيل الكلمات' : p.reciter.name)}</span></button>
     <Button look="plain" size="icon" className="text-foreground!" icon={p.on ? Pause : Play} aria-label={p.on ? 'إيقاف مؤقت' : 'تشغيل'} onClick={toggle} />
     <Button look="plain" size="icon" className="text-foreground! [&_svg]:-scale-x-100" icon={SkipForward} aria-label="التالية" disabled={!p.next} onClick={() => jump(1)} />
     <Button look="plain" size="icon" className="text-foreground!" icon={X} aria-label="أغلق المشغّل" onClick={stop} />
+    {!t.text && <MiniProg />}
   </div>
 }
 function FullPlayer() {
@@ -135,9 +161,9 @@ function FullPlayer() {
     { value: '15', label: '١٥ دقيقة' }, { value: '30', label: '٣٠ دقيقة' }, { value: '60', label: '٦٠ دقيقة' },
   ], v => setSleep(v === 'sura' ? 'sura' : +v))
   return <div className="grid gap-5 pb-2 text-center">
-    <div className="night lines rounded-[2rem] px-5 py-7"><p className="text-[1.7rem] font-semibold">{t ? name(t) : 'توقفت التلاوة'}</p><p className="mt-1 text-muted-foreground">{t?.text ?? p.reciter.name}</p>{p.range && <p className="mt-1 text-[.92rem] text-gold">تكرار الآيات {ar(p.range.from)} إلى {ar(p.range.to)}</p>}{p.key.startsWith('i') && <p className="mt-3 text-[.92rem] text-muted-foreground">الكلمة من تسجيل الكلمات، والشرح بصوت آلي من جهازك</p>}</div>
+    <div className="night lines rounded-[2rem] px-5 py-7"><p className="flex items-center justify-center gap-3 text-[1.7rem] font-semibold">{t && <span className={cn('eq-bars', !p.on && 'paused')} aria-hidden><i /><i /><i /><i /></span>}{t ? name(t) : 'توقفت التلاوة'}</p><p className="mt-1 text-muted-foreground">{t?.text ?? p.reciter.name}</p>{p.range && <p className="mt-1 text-[.92rem] text-gold">تكرار الآيات {ar(p.range.from)} إلى {ar(p.range.to)}</p>}{p.key.startsWith('i') && <p className="mt-3 text-[.92rem] text-muted-foreground">الكلمة من تسجيل الكلمات، والشرح بصوت آلي من جهازك</p>}</div>
     {t && !t.text && <SeekBar />}
-    <div dir="ltr" className="flex items-center justify-center gap-6"><Button size="icon" className="size-15!" icon={SkipBack} aria-label="الآية السابقة" disabled={!p.prev} onClick={() => jump(-1)} /><Button look="main" size="icon" className="size-20! text-[1.5rem]" icon={p.on ? Pause : Play} aria-label={p.on ? 'إيقاف مؤقت' : 'تشغيل'} disabled={!t} onClick={toggle} /><Button size="icon" className="size-15!" icon={SkipForward} aria-label="الآية التالية" disabled={!p.next} onClick={() => jump(1)} /></div>
+    <div dir="ltr" className="flex items-center justify-center gap-6"><Button size="icon" className="size-15!" icon={SkipBack} aria-label="الآية السابقة" disabled={!p.prev} onClick={() => jump(-1)} /><Button look="main" size="icon" className="size-20! text-[1.5rem] shadow-md" icon={p.on ? Pause : Play} aria-label={p.on ? 'إيقاف مؤقت' : 'تشغيل'} disabled={!t} onClick={toggle} /><Button size="icon" className="size-15!" icon={SkipForward} aria-label="الآية التالية" disabled={!p.next} onClick={() => jump(1)} /></div>
     {!p.key.startsWith('i') && <div className="grid gap-2.5">
       <Button look={p.repeat ? 'main' : 'soft'} icon={Repeat} aria-pressed={p.repeat} onClick={() => setRepeat(!p.repeat)}>{t?.whole ? 'كرّر السورة' : 'كرّر الآية'}</Button>
       {p.repeat && <div className="flex justify-center gap-2" role="group" aria-label="عدد التكرار">{[[0, '∞'], [3, '٣×'], [5, '٥×'], [10, '١٠×']].map(([n, l]) => <button key={n} type="button" aria-pressed={p.repeatCount === n} onClick={() => setRepeatCount(n as number)} className={cn('press min-h-10 min-w-13 rounded-full px-3 text-[.95rem]', p.repeatCount === n ? 'bg-primary font-semibold text-primary-foreground' : 'bg-secondary')}>{l}</button>)}</div>}
@@ -154,6 +180,19 @@ function FullPlayer() {
     <Group className="bg-secondary/60!"><Row icon={Mic} title="القارئ" value={p.reciter.name} end={p.guest ? undefined : <ChevronsUpDown className="size-4.5 text-muted-foreground" aria-hidden />} onClick={p.guest ? undefined : pickReciter} /><Row icon={Timer} title="مؤقت إيقاف التلاوة" value={sleepLabel} onClick={pickSleep} /></Group>
   </div>
 }
+function pageTitle(hash: string): string {
+  const m = /^s-(\d+)/.exec(hash)
+  if (m && SURAS[+m[1] - 1]) return `إعراب — سورة ${SURAS[+m[1] - 1]}`
+  if (/^(mushaf|a-|r-|page-)/.test(hash)) return 'إعراب — المصحف'
+  if (hash === 'index') return 'إعراب — الفهرس والبحث'
+  if (hash === 'lessons') return 'إعراب — الدروس'
+  if (hash.startsWith('l-')) return 'إعراب — درس في النحو'
+  if (hash === 'quiz') return 'إعراب — التمرين والمراجعة'
+  if (hash === 'exam') return 'إعراب — امتحان الإعراب'
+  if (hash.startsWith('book')) return 'إعراب — دفتري'
+  if (hash === 'settings') return 'إعراب — الإعدادات'
+  return 'إعراب القرآن وتعلّم الإعراب'
+}
 /** أثناء القراءة يختفي الشريط عند النزول ويعود عند الصعود */
 function useTuck(hash: string): boolean {
   const [tuck, set] = useState(false)
@@ -165,12 +204,30 @@ function useTuck(hash: string): boolean {
   }, [hash])
   return tuck
 }
+function SideBrand() {
+  return <div className="side-brand">
+    <a href="#home" className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-1 transition hover:bg-secondary/60">
+      <Logo className="size-10 shadow-sm" />
+      <span className="min-w-0"><b className="block text-[1.1rem] leading-tight">إعراب</b><span className="block truncate text-[.78rem] text-muted-foreground">النحو والمصحف</span></span>
+    </a>
+    <LinkButton look="plain" size="icon" className="size-10!" icon={Settings2} aria-label="الإعدادات" href="#settings" />
+  </div>
+}
 function App() {
   const { hash, move } = useStore(route), leafy = /^(mushaf$|a-|r-|page-)/.test(hash), tuck = useTuck(hash) || leafy, bar = showsBar(useStore(player)), open = useStore(sheet)?.open
   useLook()
+  useEffect(() => { document.title = pageTitle(hash) }, [hash])
+  useEffect(() => {
+    const f = (e: KeyboardEvent): void => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || sheet.get()?.open) return
+      if ((e.target as Element).closest?.('input, textarea, [contenteditable]')) return
+      e.preventDefault(); go('index')
+    }
+    addEventListener('keydown', f); return () => removeEventListener('keydown', f)
+  }, [])
   return <>
     <main id="main" className={cn(bar && 'with-player', leafy && 'leafy')} inert={open || undefined}><div key={hash.startsWith('book') ? 'book' : hash} className={`screen ${move}`}><Guard key={hash}>{screen(hash)}</Guard></div></main>
-    <div className={cn('dock', tuck && 'tuck')}><MiniPlayer /><TabBar hash={hash} /></div>
+    <div className={cn('dock', tuck && 'tuck')}><SideBrand /><MiniPlayer /><TabBar hash={hash} /></div>
     <SheetHost /><ToastHost />
   </>
 }

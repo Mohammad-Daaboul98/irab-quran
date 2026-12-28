@@ -14,6 +14,18 @@
 <meta name="apple-mobile-web-app-title" content="إعراب">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <!--pwa-->
+<style>
+  body { margin: 0; }
+  .boot-splash { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; background: #ecf1ed; color: #0d211c; font-family: system-ui, -apple-system, sans-serif; }
+  .boot-glyph { width: 44px; height: 44px; color: #8a6414; animation: boot-spin 6s linear infinite; }
+  @media (prefers-color-scheme: dark) {
+    .boot-splash { background: #06100d; color: #e9f1ed; }
+    .boot-glyph { color: #e3bd63; }
+  }
+  .boot-text { margin: 0; font-size: .95rem; opacity: .72; letter-spacing: .01em; }
+  @keyframes boot-spin { from { transform: rotate(0deg) } to { transform: rotate(360deg) } }
+  @media (prefers-reduced-motion: reduce) { .boot-glyph { animation: none; } }
+</style>
 </head>
-<body><div id="app"><p style="padding:40vh 0 0;text-align:center">يفتح التطبيق…</p></div><script type="module" src="/src/main.tsx"></script></body>
+<body><div id="app"><div class="boot-splash" role="status" aria-live="polite"><svg class="boot-glyph" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="11" y="11" width="26" height="26" rx="4"/><rect x="11" y="11" width="26" height="26" rx="4" transform="rotate(45 24 24)"/><circle cx="24" cy="24" r="3.5" fill="currentColor" stroke="none"/></svg><p class="boot-text">يفتح التطبيق…</p></div></div><script type="module" src="/src/main.tsx"></script></body>
 </html>

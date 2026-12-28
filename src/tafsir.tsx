@@ -26,5 +26,5 @@ export function Tafsir({ s, v }: { s: number; v: number }) {
 export function TafsirFold({ s, v }: { s: number; v: number }) {
   const [open, set] = useState(false), id = useId()
   return <><button type="button" aria-expanded={open} aria-controls={id} onClick={() => set(!open)} className="press -mx-1 mt-1 flex min-h-12 w-[calc(100%+.5rem)] items-center justify-between rounded-2xl px-3 text-start text-muted-foreground aria-expanded:font-semibold aria-expanded:text-foreground">تفسير الآية<ChevronDown aria-hidden className={cn('size-5 transition-transform', open && 'rotate-180')} /></button>
-    <div id={id} hidden={!open} className="swap rounded-2xl bg-secondary/60 px-4 py-3.5">{open && <Tafsir s={s} v={v} />}</div></>
+    <div id={id} hidden={!open} className="tafsir-box swap mt-1 rounded-2xl bg-secondary/60 px-4 py-3.5">{open && <Tafsir s={s} v={v} />}</div></>
 }

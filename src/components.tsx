@@ -42,7 +42,7 @@ export function Confirm({ label, sure, act }: { label: string; sure: string; act
 export const Logo = ({ className }: { className?: string }) => <img src={logoUrl} alt="" className={cn('shrink-0 rounded-[23%]', className)} />
 
 /* ---------- صفحة: عنوان كبير يصغر داخل شريط زجاجي عند التمرير ---------- */
-export function Page({ title, up, actions, ready = true, hero, logo, className, children }: { title: string; logo?: boolean; up?: string; actions?: ReactNode; ready?: boolean; hero?: boolean; className?: string; children: ReactNode }) {
+export function Page({ title, sub, up, actions, ready = true, hero, logo, className, children }: { title: string; sub?: string; logo?: boolean; up?: string; actions?: ReactNode; ready?: boolean; hero?: boolean; className?: string; children: ReactNode }) {
   const [stuck, stick] = useState(false), y = useRef(route.get().y)
   useLayoutEffect(() => { if (ready) scrollTo(0, y.current) }, [ready])
   useEffect(() => { const f = (): void => stick(scrollY > (hero ? 150 : 56)); f(); addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f) }, [hero])
@@ -54,12 +54,12 @@ export function Page({ title, up, actions, ready = true, hero, logo, className, 
         <div className="ms-auto flex items-center gap-2">{actions}</div>
       </div>
     </header>
-    {!hero && <h1 className="mt-1 mb-5 flex items-center gap-3.5 text-[2rem] leading-tight font-semibold">{logo && <Logo className="size-14" />}{title}</h1>}
+    {!hero && <div className="mt-1 mb-5"><h1 className="flex items-center gap-3.5 text-[2rem] leading-tight font-semibold tracking-[-0.01em]">{logo && <Logo className="size-14 shadow-sm" />}{title}</h1>{sub && <p className="mt-1 text-[.98rem] text-muted-foreground">{sub}</p>}</div>}
     {ready ? children : <Skeleton />}
   </div>
 }
 export const Skeleton = () => <div className="grid min-h-[70vh] content-start gap-4" role="status" aria-label="يفتح الصفحة">{[9, 5, 5].map((x, i) => <div key={i} className="animate-pulse rounded-3xl bg-secondary" style={{ height: `${x}rem` }} />)}</div>
-export const Heading = ({ children, className }: { children: ReactNode; className?: string }) => <h2 className={cn('mt-8 mb-3 text-[1.35rem] leading-snug font-semibold', className)}>{children}</h2>
+export const Heading = ({ children, className }: { children: ReactNode; className?: string }) => <h2 className={cn('mt-8 mb-3 flex items-center justify-between gap-2 text-[1.3rem] leading-snug font-semibold', className)}>{children}</h2>
 
 /* ---------- قائمة صفوف كما في إعدادات الهاتف ---------- */
 export const Group = ({ children, className, ...p }: ComponentProps<'div'>) => <div {...p} className={cn('group-list overflow-hidden rounded-3xl bg-card', className)}>{children}</div>
@@ -67,7 +67,7 @@ interface RowProps { icon?: LucideIcon; lead?: ReactNode; title: ReactNode; sub?
 export function Row({ icon: Icon, lead, title, sub, value, end, href, onClick, label, className }: RowProps) {
   const valId = useId(), described = label && value ? valId : undefined
   const body = <>
-    {lead ?? (Icon && <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary"><Icon className="size-5" aria-hidden /></span>)}
+    {lead ?? (Icon && <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary/85 text-primary ring-1 ring-border/60"><Icon className="size-5" aria-hidden /></span>)}
     <span className="min-w-0 flex-1"><span className="block font-semibold">{title}</span>{sub && <span className="block text-[.95rem] leading-snug text-muted-foreground">{sub}</span>}</span>
     {value && <span id={described} className="max-w-[55%] truncate text-muted-foreground">{value}</span>}
     {end ?? ((href ?? onClick) && <ChevronLeft className="size-5 shrink-0 text-muted-foreground" aria-hidden />)}
@@ -108,7 +108,7 @@ export function PickRow({ label, value, options, onChange, find, icon }: { label
   return <Row icon={icon} title={label} value={options.find(o => o.value === value)?.label} label={label} end={<ChevronsUpDown className="size-4.5 shrink-0 text-muted-foreground" aria-hidden />} onClick={() => pick(label, value, options, onChange, find)} />
 }
 export function SearchBox({ value, onChange, label, className }: { value: string; onChange: (v: string) => void; label: string; className?: string }) {
-  return <label className={cn('flex min-h-14 items-center gap-3 rounded-2xl bg-card px-4 focus-within:ring-2 focus-within:ring-ring', className)}><Search className="size-5.5 shrink-0 text-muted-foreground" aria-hidden />
+  return <label className={cn('card flex min-h-14 items-center gap-3 rounded-2xl bg-card px-4 focus-within:ring-2 focus-within:ring-ring', className)}><Search className="size-5.5 shrink-0 text-muted-foreground" aria-hidden />
     <input type="search" value={value} onChange={e => onChange(e.target.value)} placeholder={label} aria-label={label} enterKeyHint="search" className="min-w-0 flex-1 bg-transparent py-3 outline-none placeholder:text-muted-foreground" />
     {value && <button type="button" aria-label="امسح البحث" className="-me-2 grid size-11 place-items-center" onClick={() => onChange('')}><X className="size-5" aria-hidden /></button>}</label>
 }
@@ -128,8 +128,8 @@ export function SheetHost() {
   return <Drawer.Root open={!!s?.open} onOpenChange={o => { if (!o) closeSheet() }} onOpenChangeComplete={o => { if (!o && !sheet.get()?.open) sheet.set(null) }}>
     <Drawer.VirtualKeyboardProvider><Drawer.Portal><Drawer.Backdrop className="backdrop" /><Drawer.Viewport className="fixed inset-0 z-50 flex items-end justify-center md:items-center">
       <Drawer.Popup className="sheet" initialFocus={false}>
-        <div className="grab shrink-0 px-5 pt-2.5 pb-2"><span className="mx-auto block h-1.5 w-11 rounded-full bg-muted-foreground/45" />
-          <div className="mt-2 flex items-center gap-3"><Drawer.Title className="min-w-0 flex-1 truncate text-[1.25rem] font-semibold">{s?.label}</Drawer.Title><Drawer.Close className="press grid size-11 shrink-0 place-items-center rounded-full bg-secondary" aria-label="إغلاق"><X className="size-5.5" aria-hidden /></Drawer.Close></div></div>
+        <div className="grab shrink-0 border-b border-border/60 px-5 pt-2.5 pb-2.5"><span className="mx-auto block h-1.5 w-11 rounded-full bg-muted-foreground/40" />
+          <div className="mt-2 flex items-center gap-3"><Drawer.Title className="min-w-0 flex-1 truncate text-[1.22rem] font-semibold">{s?.label}</Drawer.Title><Drawer.Close className="press grid size-11 shrink-0 place-items-center rounded-full bg-secondary" aria-label="إغلاق"><X className="size-5.5" aria-hidden /></Drawer.Close></div></div>
         <Drawer.Content ref={body} className="sheet-body"><div key={s?.key} className="swap">{s?.body}</div></Drawer.Content>
       </Drawer.Popup></Drawer.Viewport></Drawer.Portal></Drawer.VirtualKeyboardProvider>
   </Drawer.Root>

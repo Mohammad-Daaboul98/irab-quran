@@ -60,7 +60,7 @@ const LeafView = memo(function LeafView({ p, r, glyphs, sel, now, marked, hifz, 
     const o = new ResizeObserver(fit); o.observe(el); return () => o.disconnect()
   }, [lines, face, p])
   return <article className="leaf" aria-label={`الصفحة ${ar(p)}`}>
-    <header className="leaf-top"><span>{suras.map(s => SURAS[s - 1]).join('، ')}</span>{other && <span className="font-semibold text-gold">رواية {riwayaOf(r).short}</span>}<span>الجزء {ar(juzOf(p))}</span></header>
+    <header className="leaf-top"><span className="truncate">{suras.map(s => SURAS[s - 1]).join('، ')}</span>{hifz && <span className="shrink-0 rounded-full bg-gold/15 px-2.5 py-0.5 text-[.78rem] font-semibold text-gold">وضع التسميع</span>}{other && <span className="shrink-0 font-semibold text-gold">رواية {riwayaOf(r).short}</span>}<span className="shrink-0">الجزء {ar(juzOf(p))}</span></header>
     <div ref={box} className={cn('leaf-lines', p < 3 && 'opening', hifz && 'hifz')} lang="ar">{lines ? lines.map((l, i) => <LineView key={i} line={l} face={face as 'glyph' | 'text'} r={r} f={leaf.f ?? 0} sel={sel} now={now} marked={marked} firstTab={firstTab} peeked={peeked} />) : leaf.l.map((_, i) => <div key={i} className="ml"><span className="ghost" /></div>)}</div>
   </article>
 })
@@ -171,7 +171,7 @@ function Panel({ at: [s, v], top, close, tafsir, setTafsir, panelRef }: { at: Re
   const copyAyah = async (): Promise<void> => { const words = (await qc.fetchQuery(suraQuery(s)))[v - 1]; if (words) await copyText(`${words.map(w => w.text).join(' ')} (${verseName(s, v)})`, 'نُسخت الآية') }
   return <section ref={panelRef} tabIndex={-1} className={cn('ayah-panel glass-thick outline-none', top && 'up')} aria-label={`آية ${verseName(s, v)}`}>
     <div className="flex items-center ps-2"><b className="flex-1 text-[1.1rem]">{verseName(s, v)}</b><Button look="plain" size="icon" icon={Copy} aria-label="انسخ الآية" onClick={() => void copyAyah()} />{canRiwaya() && <Button look="plain" size="icon" icon={Languages} aria-label="قارن الروايات" onClick={() => openCompare([s, v])} />}<Button look="plain" size="icon" icon={X} aria-label="أغلق خيارات الآية" onClick={close} /></div>
-    <div className="flex">{act(Play, on ? 'أوقف' : 'اقرأ من هنا', () => { if (on) stop(); else { playOn(s, v); if (!tafsir) close() } }, on)}{act(ScrollText, 'التفسير', () => setTafsir(!tafsir), tafsir)}{act(BookOpenText, 'الإعراب', () => void openVerse(s, v))}{act(Bookmark, 'علامة', () => { if (mark) void erase('marks', mark.id).then(() => toast('أُزيلت العلامة')); else setMark(s, v) }, !!mark)}{act(StickyNote, 'ملاحظة', () => noteFor(`${s}:${v}`), noted)}</div>
+    <div className="mt-1 flex border-t border-border/60 pt-1">{act(Play, on ? 'أوقف' : 'اقرأ من هنا', () => { if (on) stop(); else { playOn(s, v); if (!tafsir) close() } }, on)}{act(ScrollText, 'التفسير', () => setTafsir(!tafsir), tafsir)}{act(BookOpenText, 'الإعراب', () => void openVerse(s, v))}{act(Bookmark, 'علامة', () => { if (mark) void erase('marks', mark.id).then(() => toast('أُزيلت العلامة')); else setMark(s, v) }, !!mark)}{act(StickyNote, 'ملاحظة', () => noteFor(`${s}:${v}`), noted)}</div>
     {tafsir && <div className="panel-tafsir"><Tafsir key={`${s}:${v}`} s={s} v={v} /></div>}
   </section>
 }
@@ -182,7 +182,7 @@ function GuestPanel({ at: [s, v], pack, rw, top, close, panelRef }: { at: Ref; p
   const copyAyah = (): void => { const txt = ayahTextIn(pack, s, v); if (txt) void copyText(`${txt} (${verseName(s, v)}، رواية ${rw.short})`, 'نُسخت الآية') }
   return <section ref={panelRef} tabIndex={-1} className={cn('ayah-panel glass-thick outline-none', top && 'up')} aria-label={`آية ${verseName(s, v)}`}>
     <div className="flex items-center ps-2"><b className="flex-1 text-[1.1rem]">{verseName(s, v)}</b><Button look="plain" size="icon" icon={Copy} aria-label="انسخ الآية" onClick={copyAyah} /><Button look="plain" size="icon" icon={Languages} aria-label="قارن الروايات" onClick={() => openCompare(h)} /><Button look="plain" size="icon" icon={X} aria-label="أغلق خيارات الآية" onClick={close} /></div>
-    <div className="flex"><Act icon={Play} label={on ? 'أوقف' : voice.read ? 'اقرأ من هنا' : 'اسمع السورة'} lit={on} run={() => { if (on) stop(); else { playGuest({ ...voice, r: rw.id }, s, v, n => countIn(pack, n)); close() } }} /><Act icon={Bookmark} label="علامة" lit={!!mark} run={() => { if (mark) void erase('marks', id).then(() => toast('أُزيلت العلامة')); else setMark(s, v, '', rw.id) }} /><Act icon={BookOpenText} label="افتحها في حفص" run={() => swap('hafs', h)} /></div>
+    <div className="mt-1 flex border-t border-border/60 pt-1"><Act icon={Play} label={on ? 'أوقف' : voice.read ? 'اقرأ من هنا' : 'اسمع السورة'} lit={on} run={() => { if (on) stop(); else { playGuest({ ...voice, r: rw.id }, s, v, n => countIn(pack, n)); close() } }} /><Act icon={Bookmark} label="علامة" lit={!!mark} run={() => { if (mark) void erase('marks', id).then(() => toast('أُزيلت العلامة')); else setMark(s, v, '', rw.id) }} /><Act icon={BookOpenText} label="افتحها في حفص" run={() => swap('hafs', h)} /></div>
     <p className="px-3 pt-1 pb-2 text-[.92rem] text-muted-foreground">الإعراب والتفسير لرواية حفص وحدها. هذه الآية فيها {h[1] === v ? 'بالرقم نفسه' : `رقم ${ar(h[1])}`}.</p>
   </section>
 }
@@ -263,7 +263,8 @@ function Book({ rw, pack, start, ayah }: { rw: Riwaya; pack: Pack; start: number
       const pn = i + 1, active = pn === p
       return <section key={i} aria-hidden={!active} inert={!active || undefined}>{Math.abs(pn - p) < 2 && (isSpread && active && pn < LAST ? <div className="spread-pair"><LeafView r={rw.id} p={pn} glyphs={pack} sel={sel} now={now} marked={marked} hifz={hifz} peeked={peeked} /><LeafView r={rw.id} p={pn + 1} glyphs={pack} sel={sel} now={now} marked={marked} hifz={hifz} peeked={peeked} /></div> : <LeafView r={rw.id} p={pn} glyphs={pack} sel={sel} now={now} marked={marked} hifz={hifz} peeked={peeked} />)}</section>
     })}</div>
-    <footer className="leaf-foot"><Button look="plain" size="icon" icon={ChevronRight} aria-label="الصفحة السابقة" disabled={p === 1} onClick={() => to(p - (isSpread ? 2 : 1), true)} />
+    <footer className="leaf-foot"><div className="mushaf-progress" aria-hidden><span style={{ width: `${((p / LAST) * 100).toFixed(2)}%` }} /></div>
+      <Button look="plain" size="icon" icon={ChevronRight} aria-label="الصفحة السابقة" disabled={p === 1} onClick={() => to(p - (isSpread ? 2 : 1), true)} />
       <button type="button" className="press min-h-11 min-w-16 rounded-full px-4 text-[1.05rem] font-semibold" aria-label={`الصفحة ${ar(p)}، اذهب إلى صفحة`} onClick={() => showSheet('اذهب إلى صفحة', <Jump pack={pack} p={p} to={n => { closeSheet(); to(n) }} />)}>{isSpread && p < LAST ? `${ar(p)}–${ar(p + 1)}` : ar(p)}</button>
       <Button look="plain" size="icon" icon={ChevronLeft} aria-label="الصفحة التالية" disabled={p >= LAST} onClick={() => to(p + (isSpread ? 2 : 1), true)} /></footer>
     {panel && sel && (rw.id !== 'hafs' ? <GuestPanel panelRef={panelRef} at={sel} pack={pack} rw={rw} top={top} close={closePanel} /> : <Panel panelRef={panelRef} at={sel} top={top} close={closePanel} tafsir={tafsir} setTafsir={setTafsir} />)}
