@@ -1,7 +1,7 @@
 import { getSura, type Seg, type Sura, type Word } from './data.ts'
 import { fixed, roleCase, roleText, SIGNS, VSIGN } from './irab.ts'
-import { lessonsFor } from './lessons.ts'
-import { build, roleName, strip, type Kind } from './quiz.ts'
+import { lessonsFor, matches } from './lessons.ts'
+import { build, lessonFind, particleNorm, pickInScope, roleName, strip, type Kind, type ScopeFilter } from './quiz.ts'
 import { shuffle } from './ui.ts'
 /** امتحان الإعراب: المستخدم يعرب الكلمة بنفسه جزءًا جزءًا، والتطبيق يصحّح كل جزء وحده */
 export type Slot = 'type' | 'role' | 'job' | 'tense' | 'state' | 'sign'
@@ -84,7 +84,24 @@ export function item(sura: Sura, s: number, v: number, w: number, i: number): It
       { slot: 'state', right: st, why: { 'مبني': 'الماضي والأمر مبنيان دائمًا.', 'مرفوع': 'المضارع مرفوع ما لم يسبقه ناصب أو جازم.', 'منصوب': 'المضارع هنا منصوب بناصب.', 'مجزوم': 'المضارع هنا مجزوم.' }[st] ?? '', lesson: st === 'مبني' ? 'muarab' : les[0] ?? 'mudari' },
       { slot: 'sign', right: sign, why: `فعل ${name} ${VSIGN[g.sign]}.`, lesson: les.find(x => x === 'afal5') ?? les[0] ?? 'asliya' }] }
   }
-  if (g.pos === 'P') return { ...base, full: 'حرف جر، لا محل له من الإعراب', parts: [{ slot: 'type', right: 'حرف', why: 'لا يكتمل معناها إلا مع غيرها.', lesson: 'alamat' }, { slot: 'job', right: 'حرف جر', why: 'يجر الاسم الذي بعده.', lesson: 'jar' }] }
+  const harf = (job: string, full: string, why: string, lessonId: string): Item => ({ ...base, full, parts: [{ slot: 'type', right: 'حرف', why: 'لا يكتمل معناها إلا مع غيرها.', lesson: 'alamat' }, { slot: 'job', right: job, why, lesson: lessonId }] })
+  const lem = particleNorm(g.lemma)
+  if (g.pos === 'P') return harf('حرف جر', 'حرف جر، لا محل له من الإعراب', 'يجر الاسم الذي بعده.', 'jar')
+  if (g.pos === 'CONJ') return harf('حرف عطف', 'حرف عطف، لا محل له من الإعراب', 'يُتبع ما بعده بما قبله في الإعراب.', 'atf')
+  if (g.pos === 'NEG') {
+    if (/^لم(ا)?$/.test(lem)) return harf('حرف جزم', 'حرف نفي وجزم وقلب، لا محل له من الإعراب', 'ينفي الفعل المضارع ويجزمه.', 'jazm')
+    if (lem === 'لن') return harf('حرف نصب', 'حرف نفي ونصب واستقبال، لا محل له من الإعراب', 'ينفي الفعل المضارع وينصبه.', 'nasb')
+    return harf('حرف نفي', 'حرف نفي، لا محل له من الإعراب', 'يدل على نفي المعنى بعده.', 'kalam')
+  }
+  if (g.pos === 'PRO') return harf('حرف جزم', 'حرف نهي وجزم، لا محل له من الإعراب', 'لا الناهية تجزم الفعل المضارع بعدها.', 'jazm')
+  if (g.pos === 'IMPV') return harf('حرف جزم', 'لام الأمر، حرف جزم لا محل له من الإعراب', 'لام الأمر تجزم الفعل المضارع.', 'jazm')
+  if (g.pos === 'COND' && /^(ان|لو|لولا|اما)$/.test(lem)) return harf('حرف شرط', 'حرف شرط، لا محل له من الإعراب', 'يربط فعل الشرط بجوابه.', 'shart')
+  if (g.pos === 'SUB' && /^(ان|كي)$/.test(lem)) {
+    const nextSeg = word.segs[i + 1] ?? words[w]?.segs.find(y => y.pos !== 'DET')
+    if (lem === 'كي' || (nextSeg?.pos === 'V' && nextSeg.tense === 'i' && nextSeg.mood === 'n')) {
+      return harf('حرف نصب', 'حرف مصدري ونصب، لا محل له من الإعراب', 'ينصب الفعل المضارع بعده.', 'nasb')
+    }
+  }
   return null
 }
 export type Verdict = 'right' | 'wrong' | 'near'
@@ -103,17 +120,37 @@ export function mark(all: Checked[]): number {
   if (!counted.length || ok === counted.length) return 10
   return Math.min(9.5, Math.round((ok / counted.length) * 20) / 2)
 }
-/** خمس كلمات: ثلاثة أسماء بمواقع مختلفة، وفعل، والخامسة اسم أو فعل أو حرف */
-export async function makeExam(scope: number): Promise<Item[]> {
-  const plan = shuffle(['اسم', 'اسم', 'اسم', 'فعل', shuffle(['اسم', 'فعل', 'حرف'])[0]]), out: Item[] = [], used = new Set<string>(), verses = new Set<string>()
-  for (let n = 0; n < 6000 && out.length < plan.length; n++) {
-    const s = scope || 78 + Math.floor(Math.random() * 37), sura = await getSura(s), v = 1 + Math.floor(Math.random() * sura.length), words = sura[v - 1], w = 1 + Math.floor(Math.random() * words.length), i = Math.floor(Math.random() * words[w - 1].segs.length)
+/** كلمات الامتحان: معظمها أسماء بمواقع مختلفة مع فعل وحرف أو أكثر */
+export async function makeExam(scope: number, total = 5, filter?: ScopeFilter): Promise<Item[]> {
+  const basePlan = ['اسم', 'اسم', 'اسم', 'فعل', shuffle(['اسم', 'فعل', 'حرف'])[0]]
+  const plan = total <= 5 ? shuffle(basePlan).slice(0, total) : shuffle(Array.from({ length: total }, (_, i) => basePlan[i % basePlan.length]))
+  const out: Item[] = [], used = new Set<string>(), verses = new Set<string>(), find = lessonFind(filter)
+  if (find) {
+    for (const s of shuffle(Array.from({ length: 114 }, (_, i) => i + 1))) {
+      if (out.length >= total) break
+      const sura = await getSura(s)
+      for (const v of shuffle(Array.from({ length: sura.length }, (_, i) => i + 1))) {
+        if (out.length >= total) break
+        const words = sura[v - 1]; if (words.length < 3 || verses.has(`${s}:${v}`)) continue
+        for (let wi = 0; wi < words.length; wi++) {
+          const i = words[wi].segs.findIndex((g, idx) => matches(find, fixed(g, `${s}:${v}:${wi + 1}:${idx}`)))
+          if (i < 0) continue
+          const x = item(sura, s, v, wi + 1, i)
+          if (x && !out.some(o => o.key === x.key)) { out.push(x); verses.add(`${s}:${v}`); break }
+        }
+      }
+    }
+    if (out.length >= Math.min(3, total)) return out
+  }
+  const limit = Math.max(6000, total * 1200)
+  for (let n = 0; n < limit && out.length < total; n++) {
+    const [s, v] = pickInScope(scope, filter), sura = await getSura(s), words = sura[v - 1], w = 1 + Math.floor(Math.random() * words.length), i = Math.floor(Math.random() * words[w - 1].segs.length)
     // بعد محاولات كثيرة في سورة قصيرة نقبل آية مكررة أو نوعًا آخر
-    if ((words.length < 3 || verses.has(`${s}:${v}`)) && n < 2000) continue
+    if ((words.length < 3 || verses.has(`${s}:${v}`)) && n < limit / 3) continue
     const x = item(sura, s, v, w, i)
-    if (!x || out.some(o => o.key === x.key) || (n < 4000 && x.parts[0].right !== plan[out.length])) continue
+    if (!x || out.some(o => o.key === x.key) || (n < (limit * 2) / 3 && x.parts[0].right !== plan[out.length])) continue
     const kind = x.parts[1].right
-    if (n < 2000 && x.parts[0].right === 'اسم' && used.has(kind)) continue
+    if (n < limit / 3 && x.parts[0].right === 'اسم' && used.has(kind)) continue
     used.add(kind); verses.add(`${s}:${v}`); out.push(x)
   }
   return out

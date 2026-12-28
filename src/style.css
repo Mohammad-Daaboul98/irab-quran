@@ -13,6 +13,12 @@
 }
 :root { color-scheme: light dark; --qs: 1; font-size: 112.5% }
 :root[data-theme=light] { color-scheme: light } :root[data-theme=dark], .night { color-scheme: dark }
+:root[data-theme=sepia] {
+  color-scheme: light;
+  --background: #f5efe0; --foreground: #2b2113; --card: #fbf7ec; --secondary: #e8dec6; --muted-foreground: #665842;
+  --primary: #5e3f18; --primary-foreground: #fdf9f0; --border: #d8ccb1; --ring: #5e3f18; --destructive: #a1291e; --good: #25643b; --gold: #8a5d10;
+  --glass: rgb(251 247 236/.82); --glass-thick: rgb(249 243 229/.94); --edge: rgb(255 252 245/.9); --rim: rgb(94 63 24/.14); --drop: rgb(43 33 19/.2);
+}
 @layer base {
   html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; scroll-padding-top: 6rem; background: var(--background) }
   body { position: relative; overflow-x: clip; min-height: 100dvh; background: var(--background); color: var(--foreground); line-height: 1.65; padding-inline: env(safe-area-inset-left) env(safe-area-inset-right) }
@@ -40,11 +46,15 @@
 .t-b { background-image: linear-gradient(var(--c), var(--c)); background-size: 100% 1px }
 .plainink .w { background-image: none; --c: var(--foreground) }
 button.w { font: inherit; line-height: 1.95 } button.w:active { background-color: var(--secondary) } .w.focus, .w.say { background-color: var(--secondary); box-shadow: 0 0 0 2px var(--c) }
+.w.linked { background-color: color-mix(in srgb, var(--gold) 22%, transparent); box-shadow: 0 0 0 1.5px var(--gold) }
+.ref-link { font: inherit; color: var(--gold); text-decoration: underline; text-underline-offset: 3px; border-radius: .3rem; padding-inline: .1em }
+.hit-mark { background: color-mix(in srgb, var(--gold) 28%, transparent); color: inherit }
 .word-big { font-size: 3.1rem; line-height: 1.9; background-position: 0 100% } .legend .w { padding-bottom: .3em; line-height: 1.5 }
 .line.clause { color: var(--muted-foreground) } :is(.line.gap, .line.warn, .line.fix) { font-size: .95rem; color: var(--muted-foreground); padding-inline-start: .8rem; border-inline-start: 3px solid var(--b) } .line.warn { border-color: var(--destructive) } .line.fix { border-color: var(--z) }
 .medal { position: relative; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; flex: none; font-size: .95rem; font-weight: 600; isolation: isolate }
 .medal::before, .medal::after { content: ''; position: absolute; inset: .42rem; border: 1.5px solid var(--gold); border-radius: .3rem; z-index: -1 } .medal::after { transform: rotate(45deg) }
 .medal.done { color: var(--card) } .medal.done::before, .medal.done::after { background: var(--gold) }
+.medal.done.partial { color: var(--foreground) } .medal.done.partial::before, .medal.done.partial::after { background: color-mix(in srgb, var(--gold) 26%, transparent) }
 .verse { padding: 1rem 0 .7rem; border-bottom: 1px solid var(--border); content-visibility: auto; contain-intrinsic-size: auto 14rem } .verse:last-child { border: 0 }
 .verse.playing { background: linear-gradient(var(--gold), var(--gold)) 100% 1.2rem / 4px calc(100% - 2.4rem) no-repeat; margin-inline: -1rem; padding-inline: 1rem }
 .vw { transition: background-color .25s } .vw.say { background: var(--secondary) }
@@ -54,21 +64,28 @@ button.w { font: inherit; line-height: 1.95 } button.w:active { background-color
 input[type=search]::-webkit-search-cancel-button { display: none }
 main.leafy, main.leafy.with-player { padding-bottom: 0 }
 .mushaf { background: light-dark(#fdfbf1, transparent); --background: light-dark(#fdfbf1, #06100d); --foot: env(safe-area-inset-bottom); position: relative; display: flex; flex-direction: column; height: 100dvh; padding-bottom: calc(var(--foot) * .5) } .with-player .mushaf { padding-bottom: calc(4.9rem + var(--foot) * .6) }
-.mushaf-bar { display: flex; align-items: center; gap: .15rem; padding: calc(env(safe-area-inset-top) + .3rem) .5rem 0 }
+:root[data-theme=sepia] .mushaf { background: #f5efe0; --background: #f5efe0 }
+.mushaf-bar { display: flex; align-items: center; gap: .15rem; padding: calc(env(safe-area-inset-top) + .3rem) .5rem 0; transition: opacity .25s, transform .25s }
+.mushaf.bars-hidden .mushaf-bar, .mushaf.bars-hidden .leaf-foot { opacity: 0; pointer-events: none }
+.mushaf.bars-hidden .mushaf-bar { transform: translateY(-100%) } .mushaf.bars-hidden .leaf-foot { transform: translateY(100%) }
 .leaves { flex: 1; min-height: 0; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; outline: 0 } .leaves::-webkit-scrollbar { display: none }
 .leaves > section { flex: 0 0 100%; min-width: 0; scroll-snap-align: center; scroll-snap-stop: always }
 .leaf { display: flex; flex-direction: column; height: 100%; padding: 0 .6rem; overflow: hidden auto; scrollbar-width: none }
+.spread-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; height: 100%; max-width: 78rem; margin-inline: auto }
 .leaf-top { display: flex; justify-content: space-between; gap: 1rem; width: 100%; max-width: 44rem; margin: auto; padding: 0 .5rem .1rem; font-size: .88rem; color: var(--muted-foreground) }
 .leaf-lines { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(15, minmax(1.5em, 1fr)); max-height: 60rem; margin-block: auto; justify-items: center } .leaf-lines.opening { grid-template-rows: repeat(8, 2.3em); align-content: center }
+.leaf-lines.hifz .run { filter: blur(6px); opacity: .45 }
+.leaf-lines.hifz .run:is(.peek, .sel, .now) { filter: none; opacity: 1 }
 .ml { display: flex; align-items: center; justify-content: center; width: 16.1em; max-width: 100%; white-space: nowrap; line-height: 1; min-width: 0 } .ml .fit { flex: none; display: flex; transform-origin: 50% }
 /* محارف خط الصفحات بلا اتجاه عربي، فيرتبها المتصفح من اليسار. نلزمه ترتيب الكلمات من اليمين */
 .glyphs .run { unicode-bidi: bidi-override }
 .ml.head { width: 16.1em; margin-block: .12em; border-radius: .5em; border: 1.5px solid var(--gold); background: color-mix(in srgb, var(--gold) 12%, transparent); box-shadow: inset 0 0 0 .14em var(--background), inset 0 0 0 calc(.14em + 1px) var(--gold); overflow: visible } .ml.head span { font-size: .92em }
 .ghost { width: 100%; height: .5em; border-radius: 1em; background: var(--secondary); animation: pulse 1.6s ease-in-out infinite } @keyframes pulse { 50% { opacity: .45 } }
-.run { flex: none; white-space: pre; line-height: var(--row, 1.62em); cursor: pointer; border-radius: .3em; transition: background-color .15s } .run.marked { background: color-mix(in srgb, var(--gold) 20%, transparent) } .run.now { background: color-mix(in srgb, var(--good) 22%, transparent) } .run.sel { background: color-mix(in srgb, var(--primary) 20%, transparent) } .run:focus-visible { outline-offset: 0 }
-.leaf-foot { display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.9rem }
+.run { flex: none; white-space: pre; line-height: var(--row, 1.62em); cursor: pointer; border-radius: .3em; transition: background-color .15s, filter .2s, opacity .2s } .run.marked { background: color-mix(in srgb, var(--gold) 20%, transparent) } .run.now { background: color-mix(in srgb, var(--good) 22%, transparent) } .run.sel { background: color-mix(in srgb, var(--primary) 20%, transparent) } .run:focus-visible { outline-offset: 0 }
+.leaf-foot { display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.9rem; transition: opacity .25s, transform .25s }
 .ayah-panel { position: absolute; z-index: 35; inset: auto .6rem calc(.6rem + var(--foot)); max-width: 34rem; margin: auto; max-height: 52dvh; display: flex; flex-direction: column; border-radius: 1.8rem; padding: .5rem .6rem .6rem; animation: rise .3s cubic-bezier(.32, .72, 0, 1) } .ayah-panel.up { inset: calc(env(safe-area-inset-top) + 3.6rem) .6rem auto; animation-name: drop } .with-player .ayah-panel:not(.up) { bottom: calc(5.4rem + var(--foot) * .6) } @keyframes drop { from { opacity: 0; transform: translateY(-1.2rem) } }
 .panel-tafsir { min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-top: .4rem; padding: .7rem .8rem .4rem; border-top: 1px solid var(--border) }
+.seek-range { height: 2rem; cursor: pointer }
 /* القوائم والأزرار */
 .group-list > * + *, .group-list li + li { border-top: 1px solid var(--border) }
 .row { transition: background-color .15s } .row:active { background: var(--secondary) } @media (hover: hover) { .row:hover { background: color-mix(in srgb, var(--secondary) 55%, transparent) } }
@@ -93,7 +110,27 @@ main { padding-bottom: calc(7rem + env(safe-area-inset-bottom)) } main.with-play
 .toast { position: fixed; inset: auto 1rem calc(6rem + env(safe-area-inset-bottom)); z-index: 60; margin: auto; width: fit-content; max-width: calc(100% - 2rem); opacity: 0; transform: translateY(1.5rem) scale(.95); pointer-events: none; transition: opacity .25s, transform .4s cubic-bezier(.3, 1.4, .4, 1) } .toast.on { opacity: 1; transform: none; pointer-events: auto }
 /* الحركة: الشاشة الأعمق تأتي من جهة القراءة، والرجوع بعكسها */
 @keyframes push { from { opacity: 0; transform: translateX(-16%) } } @keyframes pop { from { opacity: 0; transform: translateX(10%) } } @keyframes tab { from { opacity: 0; transform: scale(.985) } } @keyframes rise { from { opacity: 0; transform: translateY(2rem) } } @keyframes swap { from { opacity: 0; transform: translateY(.5rem) } } @keyframes shake { 25% { transform: translateX(6px) } 60% { transform: translateX(-5px) } } @keyframes flash { from { background-color: var(--secondary) } }
+@keyframes slide-next { from { opacity: 0; transform: translateX(-1.5rem) } } @keyframes slide-prev { from { opacity: 0; transform: translateX(1.5rem) } } @keyframes arc-draw { from { stroke-dashoffset: 1 } }
 .screen.push { animation: push .38s cubic-bezier(.22, .9, .3, 1) } .screen.pop { animation: pop .3s cubic-bezier(.22, .9, .3, 1) } .screen.tab { animation: tab .22s ease-out } .swap { animation: swap .28s ease-out } .flash { animation: flash 2s }
+.slide-next { animation: slide-next .22s cubic-bezier(.22, .9, .3, 1) } .slide-prev { animation: slide-prev .22s cubic-bezier(.22, .9, .3, 1) }
+/* أقواس الإعراب وشريط الكلمات وشريط التقدم */
+.arc-wrap { transition: padding-top .22s ease-out } .arc-wrap.has-arcs { padding-top: 2.3rem }
+.arc-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible }
+.arc-path { fill: none; stroke: var(--arc); stroke-width: 1.8; stroke-linecap: round; opacity: .9; animation: arc-draw .3s ease-out }
+.arc-head { fill: none; stroke: var(--arc); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: .9 }
+.arc-pill { fill: var(--card); stroke: var(--arc); stroke-width: 1.2 } .night .arc-pill { fill: #0a4a40 }
+.arc-text { fill: var(--foreground); font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif; font-size: 11px; font-weight: 600 }
+.arc-chips { display: flex; flex-wrap: wrap; gap: .4rem }
+.arc-chip { display: inline-flex; align-items: center; gap: .35rem; min-height: 2.1rem; border-radius: 999px; padding: .2rem .7rem; font-size: .88rem; background: var(--secondary); color: var(--foreground); border: 1px solid color-mix(in srgb, var(--arc) 45%, var(--border)) }
+.night .arc-chip { background: rgb(255 255 255/.12); border-color: color-mix(in srgb, var(--arc) 65%, transparent) }
+.arc-dot { width: .5rem; height: .5rem; border-radius: 999px; background: var(--arc); flex: none }
+.word-strip { display: flex; gap: .35rem; overflow-x: auto; scrollbar-width: none; padding: .15rem .1rem .4rem; border-bottom: 1px solid var(--border) } .word-strip::-webkit-scrollbar { display: none }
+.word-pill { flex: none; font-size: 1.25rem; line-height: 1.7; padding: .1rem .65rem; border-radius: 999px; background: var(--secondary); color: var(--foreground); transition: background-color .15s, box-shadow .15s }
+.word-pill.focus { background: var(--primary); color: var(--primary-foreground) }
+.word-pill.linked { box-shadow: inset 0 0 0 1.5px var(--gold); background: color-mix(in srgb, var(--gold) 18%, var(--secondary)) }
+.study-tile { box-shadow: inset 0 0 0 1px var(--border) }
+.study-ring .ring-track { fill: none; stroke: var(--secondary); stroke-width: 3.5 }
+.study-ring .ring-fill { fill: none; stroke: var(--gold); stroke-width: 3.5; stroke-linecap: round; transition: stroke-dashoffset .6s ease-out }
 @media (min-width: 64rem) { body { padding-inline-start: 15rem } .dock { inset: 0 0 0 auto; margin: 0; width: 15rem; padding: 1rem; align-content: start } .dock.tuck { transform: none } .tabbar { order: -1; flex-direction: column; height: auto; border-radius: 1.8rem; gap: .2rem } .tabbar a { flex: none; grid-auto-flow: column; justify-content: start; gap: .8rem; height: 3.4rem; padding-inline: 1rem; font-size: 1.05rem } .lens { width: auto; inset: .3rem .3rem auto; height: 3.4rem; border-radius: 1.5rem; transform: translateY(calc(var(--i) * 3.6rem)) } main, main.with-player { padding-bottom: 3rem } .toast { bottom: 2rem } .sheet { border-radius: 2.2rem } .sheet[data-starting-style], .sheet[data-ending-style] { transform: translateY(3rem); opacity: 0 } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none!important; transition-duration: .01ms!important } }
 .point { animation: point 1.1s ease-in-out infinite } @keyframes point { 50% { transform: translateY(.7rem) } }

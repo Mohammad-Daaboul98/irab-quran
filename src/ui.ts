@@ -21,14 +21,18 @@ export function toast(text: string, act?: Toast['act']): void { toasts.set({ tex
 /* ---------- الشاشات ---------- */
 export type Move = 'push' | 'pop' | 'tab'
 export const TABS = ['home', 'mushaf', 'lessons', 'quiz', 'book']
-const read = (): string => decodeURIComponent(location.hash.slice(1)) || 'home'
+export function parseHash(raw: string): string {
+  const s = raw.startsWith('#') ? raw.slice(1) : raw
+  try { return decodeURIComponent(s) || 'home' } catch { return s || 'home' }
+}
+const read = (): string => (typeof location !== 'undefined' ? parseHash(location.hash) : 'home')
 const isTab = (h: string): boolean => TABS.includes(h.split('-')[0])
 export const route = createStore<{ hash: string; move: Move; y: number }>({ hash: read(), move: 'tab', y: 0 })
 const trail = [read()], ys = new Map<string, number>()
 function arrive(): void {
   const hash = read(), now = route.get().hash
   if (hash === now) return
-  ys.set(now, scrollY)
+  ys.set(now, typeof scrollY !== 'undefined' ? scrollY : 0)
   const pop = trail.at(-2) === hash, tab = isTab(hash) && isTab(now)
   if (pop) trail.pop(); else trail.push(hash)
   route.set({ hash, move: tab ? 'tab' : pop || isTab(hash) ? 'pop' : 'push', y: pop ? ys.get(hash) ?? 0 : 0 })
@@ -38,6 +42,16 @@ export function go(hash: string): void {
   location.hash = hash
 }
 export const back = (fallback: string): void => { if (trail.length > 1) history.back(); else go(fallback) }
+export async function copyText(text: string, msg = 'نُسخ النص'): Promise<void> {
+  try { await navigator.clipboard.writeText(text); toast(msg) }
+  catch {
+    try {
+      const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;opacity:0'
+      document.body.append(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove()
+      toast(ok ? msg : 'تعذّر النسخ')
+    } catch { toast('تعذّر النسخ') }
+  }
+}
 
 /* ---------- اللوح السفلي: واحد فقط، وزر الرجوع في الهاتف يغلقه ---------- */
 export interface Sheet { open: boolean; label: string; body: ReactNode; key: number }
@@ -49,7 +63,13 @@ export function showSheet(label: string, body: ReactNode): void {
   sheet.set({ open: true, label, body, key: ++key })
   if (!was) { try { history.pushState({ sheet: 1 }, ''); pushed = true } catch { pushed = false } }
 }
+export function setSheetLabel(label: string): void {
+  const s = sheet.get()
+  if (s?.open && s.label !== label) sheet.set({ ...s, label })
+}
 export function closeSheet(): void { const p = pushed; pushed = false; hide(); if (p) history.back() }
-try { history.scrollRestoration = 'manual' } catch { /* غير مدعوم */ }
-addEventListener('popstate', () => { if (sheet.get()?.open && pushed) { pushed = false; hide() } arrive() })
-addEventListener('hashchange', arrive)
+if (typeof history !== 'undefined') { try { history.scrollRestoration = 'manual' } catch { /* غير مدعوم */ } }
+if (typeof addEventListener !== 'undefined') {
+  addEventListener('popstate', () => { if (sheet.get()?.open && pushed) { pushed = false; hide() } arrive() })
+  addEventListener('hashchange', arrive)
+}

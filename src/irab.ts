@@ -49,7 +49,7 @@ export function roleText(rel: string, s: Seg): string {
   if (/^(اسم|خبر) /.test(rel)) return rel
   return `${rel} (${to})`
 }
-export interface Line { text: string; kind: 'main' | 'clause' | 'gap' | 'warn' | 'fix' }
+export interface Line { text: string; kind: 'main' | 'clause' | 'gap' | 'warn' | 'fix'; ref?: string; refText?: string }
 const inMahal = (rel: string, s: Seg): string => { if (rel === 'مجرور') return `في محل جر بـ${q(s)}`; const c = roleCase(rel); return c ? `في محل ${MAHAL[c]} ${roleText(rel, s)}` : roleText(rel, s) }
 function clause(kind: string, s: Seg): string {
   const r = s.rel, to = q(s)
@@ -72,11 +72,15 @@ export function fixed(s: Seg, fixKey?: string): Seg {
   return s.rel === 'خبر' && s.refText && plain(s.refText) === 'ان' ? { ...s, rel: 'خبر إن' } : s
 }
 export function irab(s: Seg, fixKey?: string, prev?: Seg): Line[] {
-  const out: Line[] = []; const add = (text: string, kind: Line['kind'] = 'main'): void => { out.push({ text, kind }) }
-  const gap = (): void => add('المصدر لم يحدد موقع هذه الكلمة من الإعراب', 'gap')
+  const out: Line[] = []
   const fix = fixKey ? FIXES[fixKey] : undefined
-  if (fix) add(fix.note, 'fix')
+  if (fix) out.push({ text: fix.note, kind: 'fix' })
   s = fixed(s, fixKey)
+  const canRef = /^\d+:\d+$/.test(s.ref) && !!s.refText
+  const add = (text: string, kind: Line['kind'] = 'main'): void => {
+    out.push(canRef && text.includes(`«${s.refText}»`) ? { text, kind, ref: s.ref, refText: s.refText } : { text, kind })
+  }
+  const gap = (): void => add('المصدر لم يحدد موقع هذه الكلمة من الإعراب', 'gap')
   switch (s.pos) {
     case 'V': {
       const t = { p: 'فعل ماضٍ', i: 'فعل مضارع', m: 'فعل أمر', '': 'فعل' }[s.tense]
@@ -180,4 +184,24 @@ export function morph(s: Seg): string {
     if (g.includes('M')) a.push('مذكر'); if (g.includes('F')) a.push('مؤنث')
     if (g.endsWith('S')) a.push('مفرد'); if (g.endsWith('D')) a.push('مثنى'); if (g.endsWith('P')) a.push('جمع'); p.push(a.join(' ')) }
   return p.filter(Boolean).join('، ')
+}
+export interface SyntaxArc { from: number; to: number; label: string; kind: string }
+const ARC_LABEL: Record<string, string> = { 'صفة': 'نعت', 'المفعول لأجله': 'مفعول لأجله', 'بيان': 'عطف بيان', 'مجرور': 'مجرور' }
+/** يستخرج روابط الإعراب داخل الآية الواحدة (المرتبط ← العامل/المتبوع) مع إزالة التكرار */
+export function verseArcs(words: Word[], s: number, v: number, focus?: number): SyntaxArc[] {
+  const out: SyntaxArc[] = [], seen = new Set<string>()
+  for (let wi = 0; wi < words.length; wi++) {
+    const w = wi + 1, word = words[wi], kind = tint(word)
+    for (let si = 0; si < word.segs.length; si++) {
+      const g = fixed(word.segs[si], `${s}:${v}:${w}:${si}`)
+      if (!g.rel || !/^\d+:\d+$/.test(g.ref)) continue
+      const [rv, rw] = g.ref.split(':').map(Number)
+      if (rv !== v || rw < 1 || rw > words.length || rw === w) continue
+      const k = `${w}->${rw}`
+      if (seen.has(k)) continue
+      seen.add(k)
+      out.push({ from: w, to: rw, label: ARC_LABEL[g.rel] ?? g.rel, kind })
+    }
+  }
+  return focus && focus > 0 ? out.filter(a => a.from === focus || a.to === focus) : out
 }

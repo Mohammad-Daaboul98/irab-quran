@@ -36,15 +36,21 @@ export function matches(find: string, s: Seg): boolean {
 }
 export interface Found { s: number; v: number; w: number; word: Word }
 /** أمثلة من القرآن، من آخر المصحف لأن آياته أقصر */
-export async function examples(find: string, max = 8): Promise<Found[]> {
+export async function examples(find: string, max = 8, offset = 0): Promise<Found[]> {
   const out: Found[] = []
+  let skipped = 0
   if (find === 'any') return out
   for (let s = 114; s >= 1 && out.length < max; s--) {
     const sura = await getSura(s); let here = 0
     for (let v = 0; v < sura.length && here < 2; v++) {
       if (sura[v].length > 22) continue
       const w = sura[v].findIndex((x, wi) => x.segs.some((g, i) => matches(find, fixed(g, `${s}:${v + 1}:${wi + 1}:${i}`))))
-      if (w >= 0) { out.push({ s, v: v + 1, w: w + 1, word: sura[v][w] }); here++; if (out.length >= max) break }
+      if (w >= 0) {
+        here++
+        if (skipped < offset) { skipped++; continue }
+        out.push({ s, v: v + 1, w: w + 1, word: sura[v][w] })
+        if (out.length >= max) break
+      }
     }
     if (s % 6 === 0) await new Promise(r => setTimeout(r))
   }

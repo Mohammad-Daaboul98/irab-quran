@@ -1,7 +1,7 @@
 import { Drawer } from '@base-ui/react/drawer'
 import { Switch as Toggle } from '@base-ui/react/switch'
 import { Check, ChevronLeft, ChevronRight, ChevronsUpDown, CircleStop, Search, Volume2, X, type LucideIcon } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react'
 import { player, RECITERS, setReciter, stop } from './audio.ts'
 import { plain } from './data.ts'
 import logoUrl from './logo.svg?inline'
@@ -62,18 +62,19 @@ export const Skeleton = () => <div className="grid min-h-[70vh] content-start ga
 export const Heading = ({ children, className }: { children: ReactNode; className?: string }) => <h2 className={cn('mt-8 mb-3 text-[1.35rem] leading-snug font-semibold', className)}>{children}</h2>
 
 /* ---------- قائمة صفوف كما في إعدادات الهاتف ---------- */
-export const Group = ({ children, className }: { children: ReactNode; className?: string }) => <div className={cn('group-list overflow-hidden rounded-3xl bg-card', className)}>{children}</div>
+export const Group = ({ children, className, ...p }: ComponentProps<'div'>) => <div {...p} className={cn('group-list overflow-hidden rounded-3xl bg-card', className)}>{children}</div>
 interface RowProps { icon?: LucideIcon; lead?: ReactNode; title: ReactNode; sub?: ReactNode; value?: ReactNode; end?: ReactNode; href?: string; onClick?: () => void; label?: string; className?: string }
 export function Row({ icon: Icon, lead, title, sub, value, end, href, onClick, label, className }: RowProps) {
+  const valId = useId(), described = label && value ? valId : undefined
   const body = <>
     {lead ?? (Icon && <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary"><Icon className="size-5" aria-hidden /></span>)}
     <span className="min-w-0 flex-1"><span className="block font-semibold">{title}</span>{sub && <span className="block text-[.95rem] leading-snug text-muted-foreground">{sub}</span>}</span>
-    {value && <span className="max-w-[55%] truncate text-muted-foreground">{value}</span>}
+    {value && <span id={described} className="max-w-[55%] truncate text-muted-foreground">{value}</span>}
     {end ?? ((href ?? onClick) && <ChevronLeft className="size-5 shrink-0 text-muted-foreground" aria-hidden />)}
   </>
   const c = cn('flex min-h-16 w-full items-center gap-3.5 px-4 py-2.5 text-start', className)
-  if (href) return <a href={href} aria-label={label} className={cn(c, 'row')}>{body}</a>
-  if (onClick) return <button type="button" aria-label={label} onClick={onClick} className={cn(c, 'row')}>{body}</button>
+  if (href) return <a href={href} aria-label={label} aria-describedby={described} className={cn(c, 'row')}>{body}</a>
+  if (onClick) return <button type="button" aria-label={label} aria-describedby={described} onClick={onClick} className={cn(c, 'row')}>{body}</button>
   return <div className={c}>{body}</div>
 }
 export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
@@ -89,19 +90,19 @@ export function Segmented<T extends string | number>({ value, options, onChange,
 
 /* ---------- اختيار من قائمة: لوح يصعد من الأسفل بدل قائمة المتصفح ---------- */
 export interface Option { value: string; label: string; sub?: string }
-export function Options({ value, options, onChange, find }: { value: string; options: Option[]; onChange: (v: string) => void; find?: string }) {
+export function Options({ value, options, onChange, find, label }: { value: string; options: Option[]; onChange: (v: string) => void; find?: string; label?: string }) {
   const [q, type] = useState(''), k = plain(q), here = useRef<HTMLButtonElement>(null)
   useEffect(() => { here.current?.scrollIntoView({ block: 'center' }) }, [])
   return <>
     {find && <SearchBox value={q} onChange={type} label={find} className="mb-3" />}
-    <Group>{options.filter(o => !k || plain(o.label).includes(k)).map(o => <button key={o.value} ref={o.value === value ? here : undefined} type="button" role="option" aria-selected={o.value === value} className="row flex min-h-14 w-full items-center gap-3 px-4 py-2 text-start" onClick={() => { closeSheet(); onChange(o.value) }}>
+    <Group role="listbox" aria-label={label}>{options.filter(o => !k || plain(o.label).includes(k)).map(o => <button key={o.value} ref={o.value === value ? here : undefined} type="button" role="option" aria-selected={o.value === value} className="row flex min-h-14 w-full items-center gap-3 px-4 py-2 text-start" onClick={() => { closeSheet(); onChange(o.value) }}>
       <span className={cn('flex-1', o.value === value && 'font-semibold')}>{o.label}{o.sub && <span className="block text-[.95rem] text-muted-foreground">{o.sub}</span>}</span>{o.value === value && <Check className="size-5.5 text-gold" aria-hidden />}</button>)}</Group>
   </>
 }
-export const pick = (label: string, value: string, options: Option[], onChange: (v: string) => void, find?: string): void => showSheet(label, <Options {...{ value, options, onChange, find }} />)
+export const pick = (label: string, value: string, options: Option[], onChange: (v: string) => void, find?: string): void => showSheet(label, <Options {...{ value, options, onChange, find, label }} />)
 export const pickReciter = (): void => showSheet('القارئ', <>
   <p className="mb-3 px-1 text-[.95rem] text-muted-foreground">القارئ الذي تختاره يتلو الآيات والسور. أما الكلمة وحدها وسماع إعرابها فمن تسجيل كلمات واحد مع كل القراء.</p>
-  <Options value={String(player.get().reciter.id)} options={RECITERS.map(r => { const [label, sub] = r.name.split('، '); return { value: String(r.id), label, sub: r.plain ? 'بلا تلوين الكلمة أثناء التلاوة' : sub } })} onChange={v => setReciter(+v)} />
+  <Options label="القارئ" value={String(player.get().reciter.id)} options={RECITERS.map(r => { const [label, sub] = r.name.split('، '); return { value: String(r.id), label, sub: r.plain ? 'بلا تلوين الكلمة أثناء التلاوة' : sub } })} onChange={v => setReciter(+v)} />
 </>)
 export function PickRow({ label, value, options, onChange, find, icon }: { label: string; value: string; options: Option[]; onChange: (v: string) => void; find?: string; icon?: LucideIcon }) {
   return <Row icon={icon} title={label} value={options.find(o => o.value === value)?.label} label={label} end={<ChevronsUpDown className="size-4.5 shrink-0 text-muted-foreground" aria-hidden />} onClick={() => pick(label, value, options, onChange, find)} />

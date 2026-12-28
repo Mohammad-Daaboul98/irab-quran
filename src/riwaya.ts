@@ -29,12 +29,12 @@ export const familyOf = (r: string): string => `KFGQPC ${r}`
 const V = 1
 const loadFamily = (r: string): Promise<void> => add(familyOf(r), () => bytes(`./r/${r}.ttf?v=${V}`))
 /** نص الرواية وخطها لا يُحمّلان إلا عند اختيارها، ثم يبقيان على الجهاز */
-async function load(r: string): Promise<Pack> {
+export async function loadRiwaya(r: string): Promise<Pack> {
   const [raw] = await Promise.all([bytes(`./r/${r}.json?v=${V}`), typeof FontFace === 'undefined' ? undefined : loadFamily(r)]), b64 = JSON.parse(new TextDecoder().decode(raw)) as string
   const d = JSON.parse(strFromU8(gunzipSync(Uint8Array.from(atob(b64), c => c.charCodeAt(0))))) as { pages: Leaf[]; to: number[][]; from: number[][] }
   return { ...index(d.pages), to: d.to, from: d.from }
 }
-export const useRiwayaPack = (r: string) => useQuery({ queryKey: ['riwaya', r], queryFn: () => load(r), enabled: r !== 'hafs', gcTime: Infinity })
+export const useRiwayaPack = (r: string) => useQuery({ queryKey: ['riwaya', r], queryFn: () => loadRiwaya(r), enabled: r !== 'hafs', gcTime: Infinity })
 /** العلامة: «2:255» في حفص، و«2:253@warsh» في غيره */
 export function markOf(id: string): { s: number; v: number; r: string } { const [ref, r = 'hafs'] = id.split('@'), [s, a] = ref.split(':').map(Number); return { s, v: a, r } }
 export const markId = (r: string, s: number, a: number): string => (r === 'hafs' ? `${s}:${a}` : `${s}:${a}@${r}`)
