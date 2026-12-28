@@ -6,131 +6,264 @@
   --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground); --color-border: var(--border); --color-ring: var(--ring); --color-destructive: var(--destructive); --color-good: var(--good); --color-gold: var(--gold); --color-night: #073c34; --color-night-foreground: #edf4f3;
 }
 :root, .night {
-  --background: light-dark(#eaf0ec, #06100d); --foreground: light-dark(#0d211c, #e9f1ed); --card: light-dark(#fff, #101d19); --secondary: light-dark(#dde8e2, #1d322b); --muted-foreground: light-dark(#495e56, #a1b8af);
-  --primary: light-dark(#0b5245, #c9ecdc); --primary-foreground: light-dark(#f4f9f6, #06211a); --border: light-dark(#d6e1db, #273c35); --ring: light-dark(#0b5245, #c9ecdc); --destructive: light-dark(#b3261e, #ff9d94); --good: light-dark(#1a7343, #76d29b); --gold: light-dark(#8a6414, #e3bd63);
+  --background: light-dark(#ecf1ed, #06100d); --foreground: light-dark(#0d211c, #e9f1ed); --card: light-dark(#fff, #0f1d18); --secondary: light-dark(#dfe9e3, #1a2f28); --muted-foreground: light-dark(#485e56, #9fb8ae);
+  --primary: light-dark(#0b5245, #c9ecdc); --primary-foreground: light-dark(#f4f9f6, #06211a); --border: light-dark(#d4e0d9, #243b33); --ring: light-dark(#0b5245, #c9ecdc); --destructive: light-dark(#b3261e, #ff9d94); --good: light-dark(#1a7343, #76d29b); --gold: light-dark(#8a6414, #e3bd63);
+  --gold-soft: light-dark(rgb(138 100 20 / .14), rgb(227 189 99 / .16));
   --r: light-dark(#1c57b8, #83b1ff); --n: light-dark(#b3420a, #ffa36b); --j: light-dark(#1a7343, #76d29b); --z: light-dark(#7a35a8, #d3a2f5); --b: light-dark(#6b747c, #a0abb2);
-  --glass: light-dark(rgb(255 255 255/.72), rgb(22 43 36/.68)); --glass-thick: light-dark(rgb(246 250 248/.93), rgb(8 18 15/.9)); --edge: light-dark(rgb(255 255 255/.95), rgb(255 255 255/.22)); --rim: light-dark(rgb(7 60 52/.12), rgb(255 255 255/.1)); --drop: light-dark(rgb(6 45 38/.2), rgb(0 0 0/.55));
+  --surface-edge: light-dark(rgb(7 60 52 / .07), rgb(255 255 255 / .07));
+  --shadow-sm: light-dark(0 1px 2px rgb(6 45 38 / .06), 0 1px 2px rgb(0 0 0 / .4));
+  --shadow-card: 0 1px 2px rgb(6 45 38 / .05), 0 8px 24px -12px rgb(6 45 38 / .11);
+  --ambient: light-dark(radial-gradient(ellipse 85% 42% at 50% -10%, rgb(11 82 69 / .08), transparent 72%), radial-gradient(ellipse 75% 38% at 50% -10%, rgb(18 117 98 / .16), transparent 72%));
+  --glass: light-dark(rgb(255 255 255 / .76), rgb(20 39 32 / .72)); --glass-thick: light-dark(rgb(248 251 249 / .94), rgb(8 18 15 / .92)); --edge: light-dark(rgb(255 255 255 / .95), rgb(255 255 255 / .18)); --rim: light-dark(rgb(7 60 52 / .12), rgb(255 255 255 / .1)); --drop: light-dark(rgb(6 45 38 / .18), rgb(0 0 0 / .58));
+  --night-bg: linear-gradient(155deg, #0b4f44, #052c27);
+  --night-glow: radial-gradient(ellipse 80% 65% at 88% 0%, rgb(227 189 99 / .14), transparent 62%);
 }
 :root { color-scheme: light dark; --qs: 1; font-size: 112.5% }
 :root[data-theme=light] { color-scheme: light } :root[data-theme=dark], .night { color-scheme: dark }
 :root[data-theme=sepia] {
   color-scheme: light;
-  --background: #f5efe0; --foreground: #2b2113; --card: #fbf7ec; --secondary: #e8dec6; --muted-foreground: #665842;
+  --background: #f4ede0; --foreground: #2b2113; --card: #fcf8ee; --secondary: #e8dec8; --muted-foreground: #665842;
   --primary: #5e3f18; --primary-foreground: #fdf9f0; --border: #d8ccb1; --ring: #5e3f18; --destructive: #a1291e; --good: #25643b; --gold: #8a5d10;
-  --glass: rgb(251 247 236/.82); --glass-thick: rgb(249 243 229/.94); --edge: rgb(255 252 245/.9); --rim: rgb(94 63 24/.14); --drop: rgb(43 33 19/.2);
+  --gold-soft: rgb(138 93 16 / .13);
+  --surface-edge: rgb(94 63 24 / .11);
+  --shadow-sm: 0 1px 2px rgb(43 33 19 / .07);
+  --shadow-card: 0 1px 2px rgb(43 33 19 / .06), 0 10px 24px -14px rgb(68 46 18 / .16);
+  --ambient: radial-gradient(ellipse 85% 42% at 50% -10%, rgb(138 93 16 / .09), transparent 72%);
+  --glass: rgb(252 248 238 / .84); --glass-thick: rgb(249 243 229 / .95); --edge: rgb(255 252 245 / .9); --rim: rgb(94 63 24 / .15); --drop: rgb(43 33 19 / .22);
+  --night-bg: linear-gradient(155deg, #213a31, #13241e);
+  --night-glow: radial-gradient(ellipse 80% 65% at 88% 0%, rgb(227 189 99 / .16), transparent 64%);
 }
+/* Ensure cards in light/dark/sepia avoid light-dark comma split */
+:root[data-theme=light], :root:not([data-theme=dark]):not([data-theme=sepia]) { --shadow-card: 0 1px 2px rgb(6 45 38 / .05), 0 8px 24px -12px rgb(6 45 38 / .11); --ambient: radial-gradient(ellipse 85% 42% at 50% -10%, rgb(11 82 69 / .08), transparent 72%); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]):not([data-theme=sepia]) { --shadow-card: inset 0 1px 0 rgb(255 255 255 / .06), 0 10px 28px -14px rgb(0 0 0 / .55); --ambient: radial-gradient(ellipse 75% 38% at 50% -10%, rgb(18 117 98 / .22), transparent 72%); } }
+:root[data-theme=dark] { --shadow-card: inset 0 1px 0 rgb(255 255 255 / .06), 0 10px 28px -14px rgb(0 0 0 / .55); --ambient: radial-gradient(ellipse 75% 38% at 50% -10%, rgb(18 117 98 / .22), transparent 72%); }
 @layer base {
   html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; scroll-padding-top: 6rem; background: var(--background) }
-  body { position: relative; overflow-x: clip; min-height: 100dvh; background: var(--background); color: var(--foreground); line-height: 1.65; padding-inline: env(safe-area-inset-left) env(safe-area-inset-right) }
+  body { position: relative; overflow-x: clip; min-height: 100dvh; background: var(--ambient) no-repeat, var(--background); color: var(--foreground); line-height: 1.65; padding-inline: env(safe-area-inset-left) env(safe-area-inset-right) }
   button, a { cursor: pointer; touch-action: manipulation } b { font-weight: 600 }
   :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px }
   ::selection { background: var(--gold); color: var(--background) }
 }
 /* الزجاج للأشرطة والأزرار العائمة واللوح فقط. الآيات دائمًا على سطح سادة */
-.glass, .glass-thick, .sheet { background: var(--glass); -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8); box-shadow: inset 0 1px 0 var(--edge), inset 0 -1px 0 var(--rim), inset 0 0 0 .5px var(--rim), 0 8px 28px -6px var(--drop) }
+.glass, .glass-thick, .sheet { background: var(--glass); -webkit-backdrop-filter: blur(22px) saturate(1.85); backdrop-filter: blur(22px) saturate(1.85); box-shadow: inset 0 1px 0 var(--edge), inset 0 -1px 0 var(--rim), inset 0 0 0 .5px var(--rim), 0 10px 30px -8px var(--drop) }
 .glass-thick, .sheet { background: var(--glass-thick) }
-.night .glass { background: rgb(255 255 255/.14); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset 0 1px 0 rgb(255 255 255/.28), inset 0 0 0 .5px rgb(255 255 255/.16) }
+.night .glass { background: rgb(255 255 255 / .13); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset 0 1px 0 rgb(255 255 255 / .26), inset 0 0 0 .5px rgb(255 255 255 / .15) }
 :root[data-glass=off] :is(.glass, .glass-thick, .sheet) { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none } :root[data-glass=off] .night .glass { background: var(--secondary) }
 @media (prefers-reduced-transparency: reduce) { :is(.glass, .glass-thick, .sheet) { background: var(--card)!important; -webkit-backdrop-filter: none!important; backdrop-filter: none!important } }
-@media (prefers-contrast: more) { :is(.glass, .glass-thick, .sheet, .card) { background: var(--card)!important; box-shadow: 0 0 0 2px var(--foreground)!important } }
-/* اللوحة الداكنة، وفيها خطوط الحالات الأربع التي يقوم عليها التطبيق */
-.night { background: linear-gradient(#0a4a40, #062f2b); color: var(--foreground); --border: rgb(255 255 255/.16); --muted-foreground: #b3cfc5; --secondary: #1a5549 }
-.lines { background-image: linear-gradient(#8db8ff, #8db8ff), repeating-linear-gradient(90deg, #ffab78 0 26px, transparent 26px 42px), repeating-radial-gradient(circle at 9px 4px, #7fdaa3 0 4px, transparent 4.5px 100%), linear-gradient(#dbb0f8 0 3px, transparent 3px 7px, #dbb0f8 7px 10px), linear-gradient(#0a4a40, #062f2b); background-size: 25% 5px, 25% 5px, 18px 8px, 25% 10px, auto; background-position: 100% 0, 66.6% 0, 0 -20px, 0 0, 0 0; background-repeat: no-repeat }
+@media (prefers-contrast: more) { :is(.glass, .glass-thick, .sheet, .card, .group-list, .study-tile) { background: var(--card)!important; box-shadow: 0 0 0 2px var(--foreground)!important } }
+/* اللوحة الداكنة، وفيها خطوط الحالات الأربع التي يقوم عليها التطبيق مع زخرفة نجمة ثمانية خافتة */
+.night {
+  position: relative; isolation: isolate; overflow: hidden;
+  background: var(--night-glow), var(--night-bg);
+  color: var(--foreground);
+  --border: rgb(255 255 255 / .15); --muted-foreground: #b4d1c7; --secondary: #174d42;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), 0 14px 36px -18px rgb(4 30 25 / .55);
+}
+.night::before {
+  content: ''; position: absolute; inset-inline-end: -3.5rem; top: -3.5rem; width: 15rem; height: 15rem;
+  pointer-events: none; z-index: -1; opacity: .065;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none' stroke='%23e3bd63' stroke-width='2'%3E%3Crect x='24' y='24' width='72' height='72' rx='8'/%3E%3Crect x='24' y='24' width='72' height='72' rx='8' transform='rotate(45 60 60)'/%3E%3Ccircle cx='60' cy='60' r='16'/%3E%3Ccircle cx='60' cy='60' r='4' fill='%23e3bd63' stroke='none'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.lines::after {
+  content: ''; position: absolute; inset: 0 0 auto; height: 5px; pointer-events: none; z-index: 1;
+  background-image:
+    linear-gradient(#8db8ff, #8db8ff),
+    repeating-linear-gradient(90deg, #ffab78 0 12px, transparent 12px 19px),
+    repeating-linear-gradient(90deg, #7fdaa3 0 5px, transparent 5px 10px),
+    linear-gradient(#dbb0f8 0 2px, transparent 2px 3.5px, #dbb0f8 3.5px 5px);
+  background-size: 25% 4px, 25% 4px, 25% 4px, 25% 5px;
+  background-position: 100% 0, 66.67% 0, 33.33% 0, 0 0;
+  background-repeat: no-repeat;
+}
+/* زخرفة البسملة */
+.basmala-orn { display: flex; align-items: center; justify-content: center; gap: .75rem; margin-top: .85rem }
+.basmala-orn::before, .basmala-orn::after { content: ''; flex: 0 1 3.5rem; height: 1px; background: linear-gradient(90deg, transparent, rgb(227 189 99 / .55), transparent) }
 /* الآية وعلامات الحالات */
-.quran, .quran-face { font-family: 'Amiri Quran', serif } .quran { font-size: calc(2.05rem * var(--qs)); line-height: 2.5 } .hero-verse { font-size: calc(2.3rem * var(--qs)) }
-.w { --c: var(--b); display: inline-block; line-height: 1.95; color: inherit; border-radius: .5rem; padding: 0 .1em .12em; background-repeat: repeat-x; background-position: 0 100%; transition: background-color .15s, box-shadow .15s }
+.quran, .quran-face { font-family: 'Amiri Quran', serif } .quran { font-size: calc(2.05rem * var(--qs)); line-height: 2.55 } .hero-verse { font-size: calc(2.35rem * var(--qs)); line-height: 2.45 }
+.w { --c: var(--b); display: inline-block; line-height: 1.95; color: inherit; border-radius: .5rem; padding: 0 .11em .12em; background-repeat: repeat-x; background-position: 0 100%; transition: background-color .16s, box-shadow .16s, opacity .22s }
 .t-r { --c: var(--r); background-image: linear-gradient(var(--c), var(--c)); background-size: 100% 3px }
 .t-n { --c: var(--n); background-image: linear-gradient(90deg, var(--c) 65%, transparent 65%); background-size: 11px 3px }
 .t-j { --c: var(--j); background-image: radial-gradient(circle, var(--c) 45%, transparent 52%); background-size: 7px 5px }
 .t-z { --c: var(--z); background-image: linear-gradient(var(--c) 33%, transparent 33%, transparent 67%, var(--c) 67%); background-size: 100% 6px }
 .t-b { background-image: linear-gradient(var(--c), var(--c)); background-size: 100% 1px }
 .plainink .w { background-image: none; --c: var(--foreground) }
-button.w { font: inherit; line-height: 1.95 } button.w:active { background-color: var(--secondary) } .w.focus, .w.say { background-color: var(--secondary); box-shadow: 0 0 0 2px var(--c) }
-.w.linked { background-color: color-mix(in srgb, var(--gold) 22%, transparent); box-shadow: 0 0 0 1.5px var(--gold) }
-.ref-link { font: inherit; color: var(--gold); text-decoration: underline; text-underline-offset: 3px; border-radius: .3rem; padding-inline: .1em }
+button.w { font: inherit; line-height: 1.95 } button.w:active { background-color: var(--secondary) }
+@media (hover: hover) { button.w:hover:not(.focus) { background-color: color-mix(in srgb, var(--c) 12%, transparent) } }
+.w.focus, .w.say { background-color: var(--secondary); box-shadow: 0 0 0 2px var(--c) }
+.w.linked { background-color: color-mix(in srgb, var(--gold) 20%, transparent); box-shadow: 0 0 0 1.5px var(--gold) }
+/* تصفية وإبراز حالة إعرابية واحدة في القارئ */
+.reader.filter-r .w:not(.t-r),
+.reader.filter-n .w:not(.t-n),
+.reader.filter-j .w:not(.t-j),
+.reader.filter-z .w:not(.t-z),
+.reader.filter-b .w:not(.t-b),
+.reader.filter-h .w:not(.t-h) { opacity: .24 }
+.reader.filter-r .w.t-r, .reader.filter-n .w.t-n, .reader.filter-j .w.t-j, .reader.filter-z .w.t-z, .reader.filter-b .w.t-b { background-color: color-mix(in srgb, var(--c) 11%, transparent) }
+.legend-btn { display: inline-flex; align-items: center; border-radius: 999px; padding: .15rem .55rem; transition: background-color .18s, box-shadow .18s, opacity .18s }
+.legend-btn[aria-pressed=true] { background: var(--card); box-shadow: inset 0 0 0 1.5px var(--gold), var(--shadow-sm) }
+.legend-btn.dimmed { opacity: .5 }
+@media (hover: hover) { .legend-btn:hover { background: color-mix(in srgb, var(--secondary) 75%, transparent) } }
+.ref-link { font: inherit; color: var(--gold); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--gold) 55%, transparent); text-underline-offset: 4px; border-radius: .35rem; padding-inline: .14em; transition: background-color .15s, text-decoration-color .15s }
+@media (hover: hover) { .ref-link:hover { background: var(--gold-soft); text-decoration-color: var(--gold) } }
 .hit-mark { background: color-mix(in srgb, var(--gold) 28%, transparent); color: inherit }
-.word-big { font-size: 3.1rem; line-height: 1.9; background-position: 0 100% } .legend .w { padding-bottom: .3em; line-height: 1.5 }
+.word-stage {
+  position: relative; border-radius: 1.6rem; padding: .85rem .75rem 1rem;
+  background: radial-gradient(ellipse 85% 90% at 50% 0%, color-mix(in srgb, var(--case-c, var(--gold)) 11%, transparent), transparent 72%), var(--secondary);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.word-big { font-size: 3.2rem; line-height: 1.9; background-position: 0 100% } .legend .w { padding-bottom: .3em; line-height: 1.5 }
+.case-badge { display: inline-flex; align-items: center; gap: .4rem; border-radius: 999px; padding: .18rem .7rem; font-size: .85rem; font-weight: 600; background: var(--card); color: var(--foreground); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--case-c, var(--b)) 42%, var(--border)) }
+.case-swatch { width: .55rem; height: .55rem; border-radius: 999px; background: var(--case-c, var(--b)) }
+.morph-pill { display: inline-flex; align-items: center; border-radius: 999px; padding: .18rem .65rem; font-size: .88rem; background: var(--secondary); color: var(--foreground); box-shadow: inset 0 0 0 1px var(--border) }
+.seg-mark { border-inline-start: 3px solid color-mix(in srgb, var(--seg-c, var(--border)) 65%, transparent); padding-inline-start: .75rem }
 .line.clause { color: var(--muted-foreground) } :is(.line.gap, .line.warn, .line.fix) { font-size: .95rem; color: var(--muted-foreground); padding-inline-start: .8rem; border-inline-start: 3px solid var(--b) } .line.warn { border-color: var(--destructive) } .line.fix { border-color: var(--z) }
 .medal { position: relative; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; flex: none; font-size: .95rem; font-weight: 600; isolation: isolate }
 .medal::before, .medal::after { content: ''; position: absolute; inset: .42rem; border: 1.5px solid var(--gold); border-radius: .3rem; z-index: -1 } .medal::after { transform: rotate(45deg) }
 .medal.done { color: var(--card) } .medal.done::before, .medal.done::after { background: var(--gold) }
 .medal.done.partial { color: var(--foreground) } .medal.done.partial::before, .medal.done.partial::after { background: color-mix(in srgb, var(--gold) 26%, transparent) }
-.verse { padding: 1rem 0 .7rem; border-bottom: 1px solid var(--border); content-visibility: auto; contain-intrinsic-size: auto 14rem } .verse:last-child { border: 0 }
-.verse.playing { background: linear-gradient(var(--gold), var(--gold)) 100% 1.2rem / 4px calc(100% - 2.4rem) no-repeat; margin-inline: -1rem; padding-inline: 1rem }
+.read-progress { position: fixed; inset: 0 0 auto; z-index: 45; height: 2.5px; pointer-events: none; background: transparent }
+.read-progress > span { display: block; height: 100%; background: var(--gold); transform-origin: right center; transition: transform .12s linear }
+.verse { padding: 1.15rem 0 .85rem; border-bottom: 1px solid var(--border); content-visibility: auto; contain-intrinsic-size: auto 14rem } .verse:last-child { border: 0 }
+.verse.playing { background: linear-gradient(var(--gold), var(--gold)) 100% 1.2rem / 4px calc(100% - 2.4rem) no-repeat, color-mix(in srgb, var(--gold) 6%, transparent); margin-inline: -1rem; padding-inline: 1rem; border-radius: .75rem }
 .vw { transition: background-color .25s } .vw.say { background: var(--secondary) }
 .points li { position: relative; padding-inline-start: 1.4rem } .points li::before { content: ''; position: absolute; inset-inline-start: 0; top: .6em; width: .55rem; height: .55rem; border: 1.5px solid var(--gold); transform: rotate(45deg) }
-.tafsir { font-size: 1.12rem; line-height: 2; font-family: 'IBM Plex Sans Arabic', 'Amiri Quran', serif }
+.tafsir { font-size: 1.12rem; line-height: 2.05; font-family: 'IBM Plex Sans Arabic', 'Amiri Quran', serif }
+.tafsir-box { border-inline-start: 3px solid color-mix(in srgb, var(--gold) 60%, transparent) }
 /* صفحة المصحف: ١٥ سطرًا بعرض ثابت كما في المطبوع، وحجم الخط يُحسب من مساحة الشاشة */
 input[type=search]::-webkit-search-cancel-button { display: none }
 main.leafy, main.leafy.with-player { padding-bottom: 0 }
-.mushaf { background: light-dark(#fdfbf1, transparent); --background: light-dark(#fdfbf1, #06100d); --foot: env(safe-area-inset-bottom); position: relative; display: flex; flex-direction: column; height: 100dvh; padding-bottom: calc(var(--foot) * .5) } .with-player .mushaf { padding-bottom: calc(4.9rem + var(--foot) * .6) }
-:root[data-theme=sepia] .mushaf { background: #f5efe0; --background: #f5efe0 }
-.mushaf-bar { display: flex; align-items: center; gap: .15rem; padding: calc(env(safe-area-inset-top) + .3rem) .5rem 0; transition: opacity .25s, transform .25s }
+.mushaf { background: light-dark(#fcfaf0, transparent); --background: light-dark(#fcfaf0, #06100d); --foot: env(safe-area-inset-bottom); position: relative; display: flex; flex-direction: column; height: 100dvh; padding-bottom: calc(var(--foot) * .5) } .with-player .mushaf { padding-bottom: calc(4.9rem + var(--foot) * .6) }
+:root[data-theme=sepia] .mushaf { background: #f4ede0; --background: #f4ede0 }
+.mushaf-bar { display: flex; align-items: center; gap: .15rem; padding: calc(env(safe-area-inset-top) + .35rem) .55rem .15rem; border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); transition: opacity .25s, transform .25s }
 .mushaf.bars-hidden .mushaf-bar, .mushaf.bars-hidden .leaf-foot { opacity: 0; pointer-events: none }
 .mushaf.bars-hidden .mushaf-bar { transform: translateY(-100%) } .mushaf.bars-hidden .leaf-foot { transform: translateY(100%) }
 .leaves { flex: 1; min-height: 0; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; outline: 0 } .leaves::-webkit-scrollbar { display: none }
 .leaves > section { flex: 0 0 100%; min-width: 0; scroll-snap-align: center; scroll-snap-stop: always }
-.leaf { display: flex; flex-direction: column; height: 100%; padding: 0 .6rem; overflow: hidden auto; scrollbar-width: none }
-.spread-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; height: 100%; max-width: 78rem; margin-inline: auto }
-.leaf-top { display: flex; justify-content: space-between; gap: 1rem; width: 100%; max-width: 44rem; margin: auto; padding: 0 .5rem .1rem; font-size: .88rem; color: var(--muted-foreground) }
+.leaf { position: relative; display: flex; flex-direction: column; height: 100%; padding: .35rem .65rem .15rem; overflow: hidden auto; scrollbar-width: none }
+.spread-pair { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; height: 100%; max-width: 78rem; margin-inline: auto }
+.spread-pair::after { content: ''; position: absolute; inset-block: .5rem; inset-inline-start: 50%; width: 2.2rem; transform: translateX(50%); pointer-events: none; background: linear-gradient(90deg, transparent, light-dark(rgb(43 33 19 / .08), rgb(0 0 0 / .35)) 48%, light-dark(rgb(43 33 19 / .14), rgb(0 0 0 / .5)) 50%, light-dark(rgb(43 33 19 / .08), rgb(0 0 0 / .35)) 52%, transparent) }
+:root[data-theme=sepia] .spread-pair::after { background: linear-gradient(90deg, transparent, rgb(68 46 18 / .11) 48%, rgb(68 46 18 / .18) 50%, rgb(68 46 18 / .11) 52%, transparent) }
+.leaf-top { display: flex; justify-content: space-between; align-items: center; gap: .75rem; width: 100%; max-width: 44rem; margin: auto; padding: 0 .5rem .18rem; font-size: .88rem; color: var(--muted-foreground) }
 .leaf-lines { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(15, minmax(1.5em, 1fr)); max-height: 60rem; margin-block: auto; justify-items: center } .leaf-lines.opening { grid-template-rows: repeat(8, 2.3em); align-content: center }
-.leaf-lines.hifz .run { filter: blur(6px); opacity: .45 }
+.leaf-lines.hifz .run { filter: blur(6.5px); opacity: .42 }
 .leaf-lines.hifz .run:is(.peek, .sel, .now) { filter: none; opacity: 1 }
 .ml { display: flex; align-items: center; justify-content: center; width: 16.1em; max-width: 100%; white-space: nowrap; line-height: 1; min-width: 0 } .ml .fit { flex: none; display: flex; transform-origin: 50% }
 /* محارف خط الصفحات بلا اتجاه عربي، فيرتبها المتصفح من اليسار. نلزمه ترتيب الكلمات من اليمين */
 .glyphs .run { unicode-bidi: bidi-override }
-.ml.head { width: 16.1em; margin-block: .12em; border-radius: .5em; border: 1.5px solid var(--gold); background: color-mix(in srgb, var(--gold) 12%, transparent); box-shadow: inset 0 0 0 .14em var(--background), inset 0 0 0 calc(.14em + 1px) var(--gold); overflow: visible } .ml.head span { font-size: .92em }
+.ml.head {
+  width: 16.1em; margin-block: .14em; border-radius: .55em;
+  border: 1.5px solid var(--gold);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 18%, transparent), color-mix(in srgb, var(--gold) 8%, transparent) 50%, color-mix(in srgb, var(--gold) 15%, transparent));
+  box-shadow: inset 0 0 0 .14em var(--background), inset 0 0 0 calc(.14em + 1px) var(--gold);
+  overflow: visible;
+}
+.ml.head span { font-size: .92em }
 .ghost { width: 100%; height: .5em; border-radius: 1em; background: var(--secondary); animation: pulse 1.6s ease-in-out infinite } @keyframes pulse { 50% { opacity: .45 } }
-.run { flex: none; white-space: pre; line-height: var(--row, 1.62em); cursor: pointer; border-radius: .3em; transition: background-color .15s, filter .2s, opacity .2s } .run.marked { background: color-mix(in srgb, var(--gold) 20%, transparent) } .run.now { background: color-mix(in srgb, var(--good) 22%, transparent) } .run.sel { background: color-mix(in srgb, var(--primary) 20%, transparent) } .run:focus-visible { outline-offset: 0 }
-.leaf-foot { display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.9rem; transition: opacity .25s, transform .25s }
-.ayah-panel { position: absolute; z-index: 35; inset: auto .6rem calc(.6rem + var(--foot)); max-width: 34rem; margin: auto; max-height: 52dvh; display: flex; flex-direction: column; border-radius: 1.8rem; padding: .5rem .6rem .6rem; animation: rise .3s cubic-bezier(.32, .72, 0, 1) } .ayah-panel.up { inset: calc(env(safe-area-inset-top) + 3.6rem) .6rem auto; animation-name: drop } .with-player .ayah-panel:not(.up) { bottom: calc(5.4rem + var(--foot) * .6) } @keyframes drop { from { opacity: 0; transform: translateY(-1.2rem) } }
-.panel-tafsir { min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-top: .4rem; padding: .7rem .8rem .4rem; border-top: 1px solid var(--border) }
-.seek-range { height: 2rem; cursor: pointer }
-/* القوائم والأزرار */
+.run { flex: none; white-space: pre; line-height: var(--row, 1.62em); cursor: pointer; border-radius: .3em; transition: background-color .15s, filter .2s, opacity .2s } .run.marked { background: color-mix(in srgb, var(--gold) 22%, transparent) } .run.now { background: color-mix(in srgb, var(--good) 24%, transparent) } .run.sel { background: color-mix(in srgb, var(--primary) 20%, transparent) } .run:focus-visible { outline-offset: 0 }
+.leaf-foot { position: relative; display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3.1rem; padding-top: .15rem; transition: opacity .25s, transform .25s }
+.mushaf-progress { position: absolute; inset: 0 1.25rem auto; height: 2px; border-radius: 999px; background: color-mix(in srgb, var(--border) 70%, transparent); overflow: hidden; pointer-events: none }
+.mushaf-progress > span { display: block; height: 100%; background: var(--gold); border-radius: 999px; transition: width .3s ease-out }
+.ayah-panel { position: absolute; z-index: 35; inset: auto .6rem calc(.6rem + var(--foot)); max-width: 34rem; margin: auto; max-height: 52dvh; display: flex; flex-direction: column; border-radius: 1.85rem; padding: .55rem .65rem .65rem; animation: rise .3s cubic-bezier(.32, .72, 0, 1) } .ayah-panel.up { inset: calc(env(safe-area-inset-top) + 3.6rem) .6rem auto; animation-name: drop } .with-player .ayah-panel:not(.up) { bottom: calc(5.4rem + var(--foot) * .6) } @keyframes drop { from { opacity: 0; transform: translateY(-1.2rem) } }
+.panel-tafsir { min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-top: .45rem; padding: .75rem .85rem .45rem; border-top: 1px solid var(--border) }
+/* أشرطة التمرير المخصصة (الصوت وحجم الخط) */
+.seek-range, .size-range { -webkit-appearance: none; appearance: none; height: 2rem; background: transparent; cursor: pointer }
+.seek-range::-webkit-slider-runnable-track, .size-range::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 999px;
+  background: linear-gradient(90deg, var(--gold) 0 var(--pct, 50%), color-mix(in srgb, var(--muted-foreground) 28%, transparent) var(--pct, 50%));
+}
+.size-range::-webkit-slider-runnable-track { background: color-mix(in srgb, var(--muted-foreground) 28%, transparent) }
+.seek-range::-webkit-slider-thumb, .size-range::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 18px; height: 18px; margin-top: -6.5px;
+  border-radius: 999px; background: var(--primary); border: 2.5px solid var(--card); box-shadow: 0 2px 6px rgb(0 0 0 / .24); transition: transform .15s;
+}
+.seek-range:active::-webkit-slider-thumb, .size-range:active::-webkit-slider-thumb { transform: scale(1.18) }
+.seek-range::-moz-range-track, .size-range::-moz-range-track { height: 5px; border-radius: 999px; background: color-mix(in srgb, var(--muted-foreground) 28%, transparent) }
+.seek-range::-moz-range-progress { height: 5px; border-radius: 999px; background: var(--gold) }
+.seek-range::-moz-range-thumb, .size-range::-moz-range-thumb { width: 18px; height: 18px; border-radius: 999px; background: var(--primary); border: 2.5px solid var(--card); box-shadow: 0 2px 6px rgb(0 0 0 / .24) }
+/* مؤشر التشغيل الصوتي (مكافئ بسيط) */
+.eq-bars { display: inline-flex; align-items: flex-end; gap: 2.5px; height: 1rem; vertical-align: middle }
+.eq-bars > i { display: block; width: 3px; border-radius: 999px; background: var(--gold); height: 35%; animation: eq .9s ease-in-out infinite alternate }
+.eq-bars > i:nth-child(2) { animation-delay: .18s; height: 75% }
+.eq-bars > i:nth-child(3) { animation-delay: .36s; height: 50% }
+.eq-bars > i:nth-child(4) { animation-delay: .12s; height: 85% }
+.eq-bars.paused > i { animation-play-state: paused; opacity: .45 }
+@keyframes eq { from { height: 25% } to { height: 100% } }
+/* البطاقات والقوائم والأزرار */
+.group-list { box-shadow: inset 0 0 0 1px var(--surface-edge), var(--shadow-card) }
 .group-list > * + *, .group-list li + li { border-top: 1px solid var(--border) }
-.row { transition: background-color .15s } .row:active { background: var(--secondary) } @media (hover: hover) { .row:hover { background: color-mix(in srgb, var(--secondary) 55%, transparent) } }
-.press { transition: transform .18s cubic-bezier(.3, 1.6, .5, 1), background-color .2s, opacity .2s; user-select: none } .press:active:not(:disabled) { transform: scale(.95) }
-.opt { display: flex; align-items: center; min-height: 3.6rem; width: 100%; padding: .7rem 1.25rem; border-radius: 1.4rem; background: var(--card); box-shadow: inset 0 0 0 1px var(--border); text-align: start; font-size: 1.1rem }
-.opt.right { box-shadow: inset 0 0 0 2.5px var(--good); color: var(--good) } .opt.wrong { box-shadow: inset 0 0 0 2.5px var(--destructive); animation: shake .35s }
-.switch { display: flex; flex: none; width: 3.4rem; height: 2.1rem; padding: .2rem; border-radius: 2rem; background: color-mix(in srgb, var(--muted-foreground) 55%, transparent); transition: background-color .25s } .switch[data-checked] { background: var(--good) }
-.switch-thumb { width: 1.7rem; height: 1.7rem; border-radius: 2rem; background: #fff; box-shadow: 0 2px 6px rgb(0 0 0/.3); transition: transform .3s cubic-bezier(.3, 1.4, .5, 1) } .switch-thumb[data-checked] { transform: translateX(-1.3rem) }
+.card, .empty { box-shadow: inset 0 0 0 1px var(--surface-edge), var(--shadow-card) }
+.row { transition: background-color .16s } .row:active { background: var(--secondary) } @media (hover: hover) { .row:hover { background: color-mix(in srgb, var(--secondary) 55%, transparent) } }
+.press { transition: transform .18s cubic-bezier(.3, 1.55, .5, 1), background-color .2s, box-shadow .2s, opacity .2s; user-select: none } .press:active:not(:disabled) { transform: scale(.96) }
+@media (hover: hover) { button.bg-primary:hover:not(:disabled), a.bg-primary:hover { filter: brightness(1.06) } }
+.opt { display: flex; align-items: center; min-height: 3.6rem; width: 100%; padding: .75rem 1.25rem; border-radius: 1.4rem; background: var(--card); box-shadow: inset 0 0 0 1px var(--border), var(--shadow-sm); text-align: start; font-size: 1.1rem; transition: transform .16s, box-shadow .18s, background-color .18s }
+@media (hover: hover) { .opt:hover:not([aria-disabled=true]):not(:disabled) { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--primary) 45%, var(--border)), var(--shadow-sm); transform: translateY(-1px) } }
+.opt.right { background: color-mix(in srgb, var(--good) 10%, var(--card)); box-shadow: inset 0 0 0 2px var(--good); color: var(--good) }
+.opt.wrong { background: color-mix(in srgb, var(--destructive) 9%, var(--card)); box-shadow: inset 0 0 0 2px var(--destructive); animation: shake .35s }
+.switch { display: flex; flex: none; width: 3.4rem; height: 2.1rem; padding: .2rem; border-radius: 2rem; background: color-mix(in srgb, var(--muted-foreground) 48%, transparent); transition: background-color .25s } .switch[data-checked] { background: var(--good) }
+.switch-thumb { width: 1.7rem; height: 1.7rem; border-radius: 2rem; background: #fff; box-shadow: 0 2px 6px rgb(0 0 0 / .28); transition: transform .3s cubic-bezier(.3, 1.4, .5, 1) } .switch-thumb[data-checked] { transform: translateX(-1.3rem) }
 /* المرسى: المشغّل وشريط الأقسام */
-main { padding-bottom: calc(7rem + env(safe-area-inset-bottom)) } main.with-player { padding-bottom: calc(12rem + env(safe-area-inset-bottom)) }
-.dock { position: fixed; inset: auto 0 0; z-index: 30; margin: auto; max-width: 34rem; display: grid; gap: .5rem; padding: 0 .75rem calc(.6rem + env(safe-area-inset-bottom) * .6); pointer-events: none; transition: transform .4s cubic-bezier(.32, .72, 0, 1) } .dock > * { pointer-events: auto }
-.dock.tuck { transform: translateY(calc(4.9rem + env(safe-area-inset-bottom) * .4)) } .dock.tuck:focus-within { transform: none }
-.tabbar { position: relative; display: flex; height: 4.3rem; border-radius: 2.2rem; padding: .3rem }
-.tabbar a { position: relative; flex: 1; display: grid; place-content: center; place-items: center; gap: .1rem; font-size: .8rem; line-height: 1.2; border-radius: 2rem } .tabbar a[aria-current] { font-weight: 600 }
-.lens { position: absolute; inset-block: .3rem; inset-inline-start: .3rem; width: calc((100% - .6rem) / 5); border-radius: 2rem; background: light-dark(rgb(7 60 52/.12), rgb(255 255 255/.15)); box-shadow: inset 0 1px 0 var(--edge); transform: translateX(calc(var(--i) * -100%)); transition: transform .45s cubic-bezier(.3, 1.3, .4, 1) }
-.player { display: flex; align-items: center; min-height: 4rem; border-radius: 2rem; padding: .35rem .6rem; animation: rise .4s cubic-bezier(.32, .72, 0, 1) }
+main { padding-bottom: calc(7.2rem + env(safe-area-inset-bottom)) } main.with-player { padding-bottom: calc(12.2rem + env(safe-area-inset-bottom)) }
+.dock { position: fixed; inset: auto 0 0; z-index: 30; margin: auto; max-width: 34rem; display: grid; gap: .55rem; padding: 0 .75rem calc(.65rem + env(safe-area-inset-bottom) * .6); pointer-events: none; transition: transform .4s cubic-bezier(.32, .72, 0, 1) } .dock > * { pointer-events: auto }
+.dock.tuck { transform: translateY(calc(5rem + env(safe-area-inset-bottom) * .4)) } .dock.tuck:focus-within { transform: none }
+.side-brand { display: none }
+.tabbar { position: relative; display: flex; height: 4.35rem; border-radius: 2.2rem; padding: .3rem }
+.tabbar a { position: relative; flex: 1; display: grid; place-content: center; place-items: center; gap: .12rem; font-size: .8rem; line-height: 1.2; border-radius: 2rem; color: var(--muted-foreground); transition: color .2s, background-color .2s }
+.tabbar a[aria-current] { font-weight: 600; color: var(--primary) }
+@media (hover: hover) { .tabbar a:hover:not([aria-current]) { color: var(--foreground); background: color-mix(in srgb, var(--secondary) 55%, transparent) } }
+.lens { position: absolute; inset-block: .3rem; inset-inline-start: .3rem; width: calc((100% - .6rem) / 5); border-radius: 2rem; background: light-dark(rgb(11 82 69 / .11), rgb(201 236 220 / .14)); box-shadow: inset 0 1px 0 var(--edge); transform: translateX(calc(var(--i) * -100%)); transition: transform .45s cubic-bezier(.3, 1.3, .4, 1) }
+:root[data-theme=sepia] .lens { background: rgb(94 63 24 / .12) }
+.player { position: relative; overflow: hidden; display: flex; align-items: center; min-height: 4.1rem; border-radius: 2rem; padding: .35rem .6rem; animation: rise .4s cubic-bezier(.32, .72, 0, 1) }
+.mini-prog { position: absolute; inset: auto 1.2rem 0; height: 2.5px; border-radius: 999px; background: color-mix(in srgb, var(--border) 60%, transparent); overflow: hidden; pointer-events: none }
+.mini-prog > span { display: block; height: 100%; background: var(--gold); transition: width .25s linear }
 /* اللوح السفلي */
-.backdrop { position: fixed; inset: 0; z-index: 40; background: rgb(3 17 14/.5); opacity: calc(1 - var(--drawer-swipe-progress, 0)); transition: opacity .4s cubic-bezier(.32, .72, 0, 1) } .backdrop[data-starting-style], .backdrop[data-ending-style] { opacity: 0 } .backdrop[data-swiping] { transition-duration: 0s }
+.backdrop { position: fixed; inset: 0; z-index: 40; background: rgb(3 17 14 / .52); opacity: calc(1 - var(--drawer-swipe-progress, 0)); transition: opacity .4s cubic-bezier(.32, .72, 0, 1) } .backdrop[data-starting-style], .backdrop[data-ending-style] { opacity: 0 } .backdrop[data-swiping] { transition-duration: 0s }
 .sheet { display: flex; flex-direction: column; width: 100%; max-width: 40rem; max-height: 88dvh; outline: 0; border-radius: 2.2rem 2.2rem 0 0; transform: translateY(var(--drawer-swipe-movement-y, 0)); transition: transform .45s cubic-bezier(.32, .72, 0, 1); will-change: transform }
 .sheet[data-starting-style], .sheet[data-ending-style] { transform: translateY(102%) } .sheet[data-swiping] { transition-duration: 0s; user-select: none } .sheet[data-ending-style] { transition-duration: calc(var(--drawer-swipe-strength, 1) * .4s) }
-.sheet-body { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: .5rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom) + var(--drawer-keyboard-inset, 0px)) } .grab { touch-action: none }
-.toast { position: fixed; inset: auto 1rem calc(6rem + env(safe-area-inset-bottom)); z-index: 60; margin: auto; width: fit-content; max-width: calc(100% - 2rem); opacity: 0; transform: translateY(1.5rem) scale(.95); pointer-events: none; transition: opacity .25s, transform .4s cubic-bezier(.3, 1.4, .4, 1) } .toast.on { opacity: 1; transform: none; pointer-events: auto }
+.sheet-body { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: .75rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom) + var(--drawer-keyboard-inset, 0px)) } .grab { touch-action: none }
+.toast { position: fixed; inset: auto 1rem calc(6.2rem + env(safe-area-inset-bottom)); z-index: 60; margin: auto; width: fit-content; max-width: calc(100% - 2rem); opacity: 0; transform: translateY(1.5rem) scale(.95); pointer-events: none; transition: opacity .25s, transform .4s cubic-bezier(.3, 1.4, .4, 1) } .toast.on { opacity: 1; transform: none; pointer-events: auto }
 /* الحركة: الشاشة الأعمق تأتي من جهة القراءة، والرجوع بعكسها */
-@keyframes push { from { opacity: 0; transform: translateX(-16%) } } @keyframes pop { from { opacity: 0; transform: translateX(10%) } } @keyframes tab { from { opacity: 0; transform: scale(.985) } } @keyframes rise { from { opacity: 0; transform: translateY(2rem) } } @keyframes swap { from { opacity: 0; transform: translateY(.5rem) } } @keyframes shake { 25% { transform: translateX(6px) } 60% { transform: translateX(-5px) } } @keyframes flash { from { background-color: var(--secondary) } }
-@keyframes slide-next { from { opacity: 0; transform: translateX(-1.5rem) } } @keyframes slide-prev { from { opacity: 0; transform: translateX(1.5rem) } } @keyframes arc-draw { from { stroke-dashoffset: 1 } }
-.screen.push { animation: push .38s cubic-bezier(.22, .9, .3, 1) } .screen.pop { animation: pop .3s cubic-bezier(.22, .9, .3, 1) } .screen.tab { animation: tab .22s ease-out } .swap { animation: swap .28s ease-out } .flash { animation: flash 2s }
-.slide-next { animation: slide-next .22s cubic-bezier(.22, .9, .3, 1) } .slide-prev { animation: slide-prev .22s cubic-bezier(.22, .9, .3, 1) }
+@keyframes push { from { opacity: 0; transform: translateX(-14%) } } @keyframes pop { from { opacity: 0; transform: translateX(9%) } } @keyframes tab { from { opacity: 0; transform: scale(.988) } } @keyframes rise { from { opacity: 0; transform: translateY(1.8rem) } } @keyframes swap { from { opacity: 0; transform: translateY(.45rem) } } @keyframes shake { 25% { transform: translateX(6px) } 60% { transform: translateX(-5px) } } @keyframes flash { from { background-color: var(--gold-soft) } }
+@keyframes slide-next { from { opacity: 0; transform: translateX(-1.4rem) } } @keyframes slide-prev { from { opacity: 0; transform: translateX(1.4rem) } } @keyframes arc-draw { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
+.screen.push { animation: push .36s cubic-bezier(.22, .9, .3, 1) } .screen.pop { animation: pop .28s cubic-bezier(.22, .9, .3, 1) } .screen.tab { animation: tab .22s ease-out } .swap { animation: swap .26s ease-out } .flash { animation: flash 1.8s }
+.slide-next { animation: slide-next .24s cubic-bezier(.22, .9, .3, 1) } .slide-prev { animation: slide-prev .24s cubic-bezier(.22, .9, .3, 1) }
 /* أقواس الإعراب وشريط الكلمات وشريط التقدم */
-.arc-wrap { transition: padding-top .22s ease-out } .arc-wrap.has-arcs { padding-top: 2.3rem }
+.arc-wrap { transition: padding-top .24s ease-out } .arc-wrap.has-arcs { padding-top: var(--arc-pad, 2.8rem) }
+.arc-wrap.has-inner-arcs .quran { line-height: 3.15 } .arc-wrap.has-inner-arcs .hero-verse { line-height: 3.05 }
 .arc-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible }
-.arc-path { fill: none; stroke: var(--arc); stroke-width: 1.8; stroke-linecap: round; opacity: .9; animation: arc-draw .3s ease-out }
-.arc-head { fill: none; stroke: var(--arc); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: .9 }
-.arc-pill { fill: var(--card); stroke: var(--arc); stroke-width: 1.2 } .night .arc-pill { fill: #0a4a40 }
+.arc-g { transition: opacity .18s; pointer-events: auto; cursor: pointer }
+.arc-g.dim { opacity: .24 }
+.arc-g.hot .arc-path, .arc-g.hot .arc-head { stroke-width: 2.5; opacity: 1 }
+.arc-path { fill: none; stroke: var(--arc); stroke-width: 1.9; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 0; opacity: .92; animation: arc-draw .36s cubic-bezier(.22, .9, .3, 1) }
+.arc-head { fill: none; stroke: var(--arc); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; opacity: .92 }
+.arc-origin { fill: var(--arc); opacity: .9 }
+.arc-pill { fill: var(--card); stroke: var(--arc); stroke-width: 1.25; filter: drop-shadow(0 2px 4px rgb(0 0 0 / .16)) }
+.night .arc-pill { fill: #0d3f36 }
 .arc-text { fill: var(--foreground); font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif; font-size: 11px; font-weight: 600 }
 .arc-chips { display: flex; flex-wrap: wrap; gap: .4rem }
-.arc-chip { display: inline-flex; align-items: center; gap: .35rem; min-height: 2.1rem; border-radius: 999px; padding: .2rem .7rem; font-size: .88rem; background: var(--secondary); color: var(--foreground); border: 1px solid color-mix(in srgb, var(--arc) 45%, var(--border)) }
-.night .arc-chip { background: rgb(255 255 255/.12); border-color: color-mix(in srgb, var(--arc) 65%, transparent) }
+.arc-chip { display: inline-flex; align-items: center; gap: .38rem; min-height: 2.15rem; border-radius: 999px; padding: .2rem .75rem; font-size: .88rem; background: var(--secondary); color: var(--foreground); border: 1px solid color-mix(in srgb, var(--arc) 42%, var(--border)); transition: background-color .16s, border-color .16s, transform .16s }
+.arc-chip.hot { border-color: var(--arc); background: color-mix(in srgb, var(--arc) 16%, var(--card)) }
+@media (hover: hover) { .arc-chip:hover { border-color: var(--arc); background: color-mix(in srgb, var(--arc) 13%, var(--secondary)) } }
+.night .arc-chip { background: rgb(255 255 255 / .11); border-color: color-mix(in srgb, var(--arc) 62%, transparent) }
+.night .arc-chip.hot { background: color-mix(in srgb, var(--arc) 28%, rgb(255 255 255 / .08)) }
 .arc-dot { width: .5rem; height: .5rem; border-radius: 999px; background: var(--arc); flex: none }
-.word-strip { display: flex; gap: .35rem; overflow-x: auto; scrollbar-width: none; padding: .15rem .1rem .4rem; border-bottom: 1px solid var(--border) } .word-strip::-webkit-scrollbar { display: none }
-.word-pill { flex: none; font-size: 1.25rem; line-height: 1.7; padding: .1rem .65rem; border-radius: 999px; background: var(--secondary); color: var(--foreground); transition: background-color .15s, box-shadow .15s }
-.word-pill.focus { background: var(--primary); color: var(--primary-foreground) }
+.word-strip { display: flex; gap: .35rem; overflow-x: auto; scrollbar-width: none; padding: .2rem .45rem .5rem; border-bottom: 1px solid var(--border); -webkit-mask-image: linear-gradient(to left, transparent, #000 1.2rem, #000 calc(100% - 1.2rem), transparent); mask-image: linear-gradient(to left, transparent, #000 1.2rem, #000 calc(100% - 1.2rem), transparent) } .word-strip::-webkit-scrollbar { display: none }
+.word-pill { flex: none; font-size: 1.28rem; line-height: 1.85; padding: .2rem .78rem; border-radius: 999px; background: var(--secondary); color: var(--foreground); transition: background-color .16s, box-shadow .16s, color .16s }
+.word-pill.focus { background: var(--primary); color: var(--primary-foreground); box-shadow: var(--shadow-sm) }
 .word-pill.linked { box-shadow: inset 0 0 0 1.5px var(--gold); background: color-mix(in srgb, var(--gold) 18%, var(--secondary)) }
-.study-tile { box-shadow: inset 0 0 0 1px var(--border) }
+.study-tile { box-shadow: inset 0 0 0 1px var(--surface-edge), var(--shadow-card); transition: transform .2s cubic-bezier(.3, 1.5, .5, 1), box-shadow .2s }
+@media (hover: hover) { .study-tile:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 40%, var(--border)), var(--shadow-card) } }
 .study-ring .ring-track { fill: none; stroke: var(--secondary); stroke-width: 3.5 }
-.study-ring .ring-fill { fill: none; stroke: var(--gold); stroke-width: 3.5; stroke-linecap: round; transition: stroke-dashoffset .6s ease-out }
-@media (min-width: 64rem) { body { padding-inline-start: 15rem } .dock { inset: 0 0 0 auto; margin: 0; width: 15rem; padding: 1rem; align-content: start } .dock.tuck { transform: none } .tabbar { order: -1; flex-direction: column; height: auto; border-radius: 1.8rem; gap: .2rem } .tabbar a { flex: none; grid-auto-flow: column; justify-content: start; gap: .8rem; height: 3.4rem; padding-inline: 1rem; font-size: 1.05rem } .lens { width: auto; inset: .3rem .3rem auto; height: 3.4rem; border-radius: 1.5rem; transform: translateY(calc(var(--i) * 3.6rem)) } main, main.with-player { padding-bottom: 3rem } .toast { bottom: 2rem } .sheet { border-radius: 2.2rem } .sheet[data-starting-style], .sheet[data-ending-style] { transform: translateY(3rem); opacity: 0 } }
+.study-ring .ring-fill { fill: none; stroke: var(--gold); stroke-width: 3.5; stroke-linecap: round; transition: stroke-dashoffset .65s cubic-bezier(.22, .9, .3, 1) }
+@media (min-width: 64rem) {
+  body { padding-inline-start: 15.5rem }
+  .dock { inset: 0 0 0 auto; margin: 0; width: 15.5rem; padding: 1.1rem 1rem; align-content: start; gap: .75rem }
+  .dock.tuck { transform: none }
+  .side-brand { display: flex; align-items: center; gap: .75rem; padding: .4rem .55rem .2rem }
+  .tabbar { order: -1; flex-direction: column; height: auto; border-radius: 1.85rem; gap: .2rem; padding: .4rem }
+  .side-brand { order: -2 }
+  .tabbar a { flex: none; grid-auto-flow: column; justify-content: start; gap: .85rem; height: 3.35rem; padding-inline: 1rem; font-size: 1.02rem }
+  .lens { width: auto; inset: .4rem .4rem auto; height: 3.35rem; border-radius: 1.45rem; transform: translateY(calc(var(--i) * 3.55rem)) }
+  main, main.with-player { padding-bottom: 3rem } .toast { bottom: 2rem } .sheet { border-radius: 2.2rem } .sheet[data-starting-style], .sheet[data-ending-style] { transform: translateY(3rem); opacity: 0 }
+}
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none!important; transition-duration: .01ms!important } }
 .point { animation: point 1.1s ease-in-out infinite } @keyframes point { 50% { transform: translateY(.7rem) } }

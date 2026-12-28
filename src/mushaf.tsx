@@ -18,8 +18,9 @@ import { cn, copyText, count, go, setSheetLabel, showSheet, toast, verses } from
 export const SOURCE = 'Quranic Treebank'
 const BASMALA = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَـٰنِ ٱلرَّحِیمِ'
 const LEGEND: [string, string][] = [['r', 'مرفوع'], ['n', 'منصوب'], ['j', 'مجرور'], ['z', 'مجزوم'], ['b', 'مبني'], ['h', 'حرف']]
+const CASE_LABEL: Record<string, string> = Object.fromEntries(LEGEND)
 export const verseName = (s: number, v: number): string => `${SURAS[s - 1]} ${ar(v)}`
-export const Legend = ({ className }: { className?: string }) => <ul className={cn('legend flex flex-wrap gap-x-5 gap-y-1', className)} aria-label="معنى الخطوط تحت الكلمات">{LEGEND.map(([k, t]) => <li key={k}><span className={`w t-${k}`}>{t}</span></li>)}</ul>
+export const Legend = ({ className, active, onPick }: { className?: string; active?: string; onPick?: (k: string) => void }) => <ul className={cn('legend flex flex-wrap gap-x-2 gap-y-1.5', !onPick && 'gap-x-4', className)} aria-label={onPick ? 'تصفية وتمييز حالات الإعراب' : 'معنى الخطوط تحت الكلمات'}>{LEGEND.map(([k, t]) => <li key={k}>{onPick ? <button type="button" aria-pressed={active === k} className={cn('legend-btn press', active && active !== k && 'dimmed')} onClick={() => onPick(k)}><span className={`w t-${k}`}>{t}</span></button> : <span className={`w t-${k}`}>{t}</span>}</li>)}</ul>
 
 /** كلمات آية قابلة للضغط. مستمع واحد للآية كلها، فالسور الطويلة تبقى خفيفة */
 export const Verse = memo(function Verse({ words, s, v, focus = 0, linked = 0, linkedSet, onWord, className }: { words: Word[]; s: number; v: number; focus?: number; linked?: number; linkedSet?: Set<number>; onWord?: (w: number) => void; className?: string }) {
@@ -28,79 +29,105 @@ export const Verse = memo(function Verse({ words, s, v, focus = 0, linked = 0, l
 })
 const arcColor = (kind: string): string => (kind === 'r' || kind === 'n' || kind === 'j' || kind === 'z' ? `var(--${kind})` : 'var(--gold)')
 /** شرائح نصية قابلة للنقر تكمّل أقواس الإعراب وتعمل على كل الأسطر والشاشات */
-function ArcChips({ arcs, words, focus, onPick, className }: { arcs: SyntaxArc[]; words: Word[]; focus: number; onPick: (w: number) => void; className?: string }) {
+function ArcChips({ arcs, words, focus, onPick, hovered, onHover, className }: { arcs: SyntaxArc[]; words: Word[]; focus: number; onPick: (w: number) => void; hovered?: string | null; onHover?: (k: string | null) => void; className?: string }) {
   if (!arcs.length) return null
   return <div className={cn('arc-chips', className)} role="group" aria-label="روابط الإعراب في الآية">{arcs.map(a => {
-    const out = a.from === focus, other = out ? a.to : a.from
-    return <button key={`${a.from}-${a.to}`} type="button" className="arc-chip press" style={{ '--arc': arcColor(a.kind) } as React.CSSProperties} onClick={() => onPick(other)}>
+    const key = `${a.from}-${a.to}`, out = a.from === focus, other = out ? a.to : a.from
+    return <button key={key} type="button" className={cn('arc-chip press', hovered === key && 'hot')} style={{ '--arc': arcColor(a.kind) } as React.CSSProperties} onMouseEnter={() => onHover?.(key)} onMouseLeave={() => onHover?.(null)} onFocus={() => onHover?.(key)} onBlur={() => onHover?.(null)} onClick={() => onPick(other)}>
       <span className="arc-dot" aria-hidden />
       {out ? <><span>{a.label}</span><span aria-hidden>←</span><b className="quran-face font-normal">«{words[other - 1]?.text}»</b></>
         : <><b className="quran-face font-normal">«{words[other - 1]?.text}»</b><span className="opacity-80">({a.label})</span></>}
     </button>
   })}</div>
 }
-interface PlacedArc { key: string; x1: number; x2: number; y: number; h: number; label: string; color: string }
+interface PlacedArc { key: string; other: number; x1: number; x2: number; y: number; h: number; label: string; color: string }
 /** يعرض الآية مع أقواس SVG تربط الكلمة المحددة بعاملها ومرتبطاتها في السطر نفسه */
 export function SyntaxVerse({ words, s, v, focus, onWord, className, showChips = true }: { words: Word[]; s: number; v: number; focus: number; onWord: (w: number) => void; className?: string; showChips?: boolean }) {
-  const wrapRef = useRef<HTMLDivElement>(null)
+  const wrapRef = useRef<HTMLDivElement>(null), [hovered, setHovered] = useState<string | null>(null)
   const arcs = useMemo(() => (focus > 0 ? verseArcs(words, s, v, focus) : []), [words, s, v, focus])
   const linkedSet = useMemo(() => new Set(arcs.flatMap(a => [a.from, a.to]).filter(x => x !== focus)), [arcs, focus])
-  const [geom, setGeom] = useState<{ w: number; h: number; items: PlacedArc[] }>({ w: 0, h: 0, items: [] })
+  const [geom, setGeom] = useState<{ w: number; h: number; pad: number; hasInner: boolean; items: PlacedArc[] }>({ w: 0, h: 0, pad: 0, hasInner: false, items: [] })
   useLayoutEffect(() => {
+    setHovered(null)
     const el = wrapRef.current
-    if (!el || !arcs.length) { setGeom({ w: 0, h: 0, items: [] }); return }
-    let alive = true
+    if (!el || !arcs.length) { setGeom({ w: 0, h: 0, pad: 0, hasInner: false, items: [] }); return }
+    let alive = true, raf = 0
     const measure = (): void => {
       if (!alive || !wrapRef.current) return
       const root = wrapRef.current, box = root.getBoundingClientRect()
-      if (!box.width || !box.height) { setGeom({ w: 0, h: 0, items: [] }); return }
-      const raw: { key: string; x1: number; x2: number; y: number; span: number; label: string; color: string }[] = []
+      if (!box.width || !box.height) { setGeom({ w: 0, h: 0, pad: 0, hasInner: false, items: [] }); return }
+      const allW = [...root.querySelectorAll<HTMLElement>('.w')]
+      const firstTop = allW[0]?.getBoundingClientRect().top ?? box.top
+      const raw: { key: string; other: number; x1: number; x2: number; y: number; rTop: number; span: number; label: string; color: string; pillW: number; mid: number; inner: boolean }[] = []
       for (const a of arcs) {
         const e1 = root.querySelector<HTMLElement>(`[data-i="${a.from}"]`), e2 = root.querySelector<HTMLElement>(`[data-i="${a.to}"]`)
         if (!e1 || !e2) continue
         const r1 = e1.getBoundingClientRect(), r2 = e2.getBoundingClientRect()
         if (Math.abs(r1.top - r2.top) >= 18) continue
         const x1 = r1.left + r1.width / 2 - box.left, x2 = r2.left + r2.width / 2 - box.left
-        raw.push({ key: `${a.from}-${a.to}`, x1, x2, y: Math.min(r1.top, r2.top) - box.top + 8, span: Math.abs(x2 - x1), label: a.label, color: arcColor(a.kind) })
+        const rTop = Math.min(r1.top, r2.top), pillW = Math.max(38, a.label.length * 8.2 + 16)
+        raw.push({ key: `${a.from}-${a.to}`, other: a.from === focus ? a.to : a.from, x1, x2, y: rTop - box.top + 8, rTop, span: Math.abs(x2 - x1), label: a.label, color: arcColor(a.kind), pillW, mid: (x1 + x2) / 2, inner: Math.abs(rTop - firstTop) >= 18 })
+      }
+      const hasInner = raw.some(r => r.inner)
+      if (hasInner && !root.classList.contains('has-inner-arcs')) {
+        setGeom(g => ({ ...g, hasInner: true }))
+        raf = requestAnimationFrame(measure)
+        return
       }
       raw.sort((a, b) => a.span - b.span)
       const items: PlacedArc[] = []
+      const placedBoxes: { lo: number; hi: number; pLo: number; pHi: number; y: number }[] = []
+      let maxTopH = 0
       for (const r of raw) {
         const lo = Math.min(r.x1, r.x2), hi = Math.max(r.x1, r.x2)
-        const clash = items.filter(p => Math.max(lo, Math.min(p.x1, p.x2)) < Math.min(hi, Math.max(p.x1, p.x2)) && Math.abs(p.y - r.y) < 18).length
-        items.push({ key: r.key, x1: r.x1, x2: r.x2, y: r.y, h: Math.min(24 + clash * 22, 68), label: r.label, color: r.color })
+        const pLo = r.mid - r.pillW / 2 - 6, pHi = r.mid + r.pillW / 2 + 6
+        const clash = placedBoxes.filter(p => Math.abs(p.y - r.y) < 18 && (Math.max(lo, p.lo) < Math.min(hi, p.hi) || Math.max(pLo, p.pLo) < Math.min(pHi, p.pHi))).length
+        let h = Math.min(28 + clash * 24, 76)
+        if (r.inner) {
+          const prevBottom = Math.max(...allW.map(w => w.getBoundingClientRect()).filter(b => b.bottom <= r.rTop - 2).map(b => b.bottom), -Infinity)
+          const avail = Number.isFinite(prevBottom) ? r.rTop - prevBottom : 36
+          if (avail < 22 || clash > 0) continue
+          h = Math.min(22, Math.max(16, avail - 8))
+        } else if (h > maxTopH) {
+          maxTopH = h
+        }
+        placedBoxes.push({ lo, hi, pLo, pHi, y: r.y })
+        items.push({ key: r.key, other: r.other, x1: r.x1, x2: r.x2, y: r.y, h, label: r.label, color: r.color })
       }
-      setGeom({ w: box.width, h: box.height, items })
+      setGeom({ w: box.width, h: box.height, pad: maxTopH > 0 ? Math.max(40, Math.ceil(maxTopH + 14)) : 0, hasInner, items })
     }
     measure()
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
     ro?.observe(el)
     void document.fonts?.ready?.then(measure)
-    return () => { alive = false; ro?.disconnect() }
-  }, [arcs, words, className])
+    return () => { alive = false; cancelAnimationFrame(raf); ro?.disconnect() }
+  }, [arcs, words, className, focus])
   return <div className="syntax-verse">
-    <div ref={wrapRef} className={cn('arc-wrap relative', geom.items.length > 0 && 'has-arcs')}>
+    <div ref={wrapRef} className={cn('arc-wrap relative', geom.items.length > 0 && 'has-arcs', geom.hasInner && 'has-inner-arcs')} style={geom.pad ? ({ '--arc-pad': `${geom.pad}px` } as React.CSSProperties) : undefined}>
       {geom.items.length > 0 && <svg className="arc-svg" viewBox={`0 0 ${geom.w} ${geom.h}`} aria-hidden>
         {geom.items.map(a => {
-          const mid = (a.x1 + a.x2) / 2, top = Math.max(12, a.y - a.h), pillW = Math.max(34, a.label.length * 8 + 14)
-          return <g key={a.key} style={{ '--arc': a.color } as React.CSSProperties}>
-            <path className="arc-path" d={`M ${a.x1} ${a.y} Q ${mid} ${top - a.h * 0.25} ${a.x2} ${a.y}`} />
+          const mid = (a.x1 + a.x2) / 2, top = Math.max(12, a.y - a.h), pillW = Math.max(38, a.label.length * 8.2 + 16)
+          const isHot = hovered === a.key, isDim = hovered !== null && !isHot
+          return <g key={a.key} className={cn('arc-g', isHot && 'hot', isDim && 'dim')} style={{ '--arc': a.color } as React.CSSProperties} onMouseEnter={() => setHovered(a.key)} onMouseLeave={() => setHovered(null)} onClick={() => onWord(a.other)}>
+            <path className="arc-path" pathLength={1} d={`M ${a.x1} ${a.y} Q ${mid} ${top - a.h * 0.22} ${a.x2} ${a.y}`} />
+            <circle className="arc-origin" cx={a.x1} cy={a.y} r={3} />
             <path className="arc-head" d={`M ${a.x2 - 4} ${a.y - 6} L ${a.x2} ${a.y + 1} L ${a.x2 + 4} ${a.y - 6}`} />
-            <rect className="arc-pill" x={mid - pillW / 2} y={top - 10} width={pillW} height={19} rx={9.5} />
+            <rect className="arc-pill" x={mid - pillW / 2} y={top - 10} width={pillW} height={20} rx={10} />
             <text className="arc-text" x={mid} y={top + 3.5} textAnchor="middle">{a.label}</text>
           </g>
         })}
       </svg>}
       <Verse words={words} s={s} v={v} focus={focus} linkedSet={linkedSet} onWord={onWord} className={className} />
     </div>
-    {showChips && arcs.length > 0 && <ArcChips arcs={arcs} words={words} focus={focus} onPick={onWord} className="mb-2" />}
+    {showChips && arcs.length > 0 && <ArcChips arcs={arcs} words={words} focus={focus} onPick={onWord} hovered={hovered} onHover={setHovered} className="mb-2" />}
   </div>
 }
 /** المقطع مع «أل» قبله كما يُقرأ في المصحف */
+const segColor = (s: Seg): string => (s.kase ? arcColor(s.kase) : s.pos === 'V' ? arcColor(s.tense === 'i' && !/^i/.test(s.sign) ? s.mood || 'r' : 'b') : /^(PRON|DEM|REL|T|LOC)$/.test(s.pos) ? 'var(--b)' : 'var(--border)')
 const shown = (w: Word, s: Seg): string => { const p = w.segs[w.segs.indexOf(s) - 1]; return p?.pos === 'DET' ? p.t + s.t : s.t }
 export const formatWordIrab = (word: Word, at: string): string => `${word.text}\n` + irabWord(word, at).filter(x => x.seg.pos !== 'DET').map(x => `${shown(word, x.seg)}: ${x.lines.map(l => l.text).join('، ')}`).join('\n')
 export const formatVerseIrab = (words: Word[], s: number, v: number): string => `${words.map(w => w.text).join(' ')} (${verseName(s, v)})\n\n` + words.map((w, i) => formatWordIrab(w, `${s}:${v}:${i + 1}`)).join('\n\n')
-export const Irab = ({ word, at, onRef }: { word: Word; at: string; onRef?: (v: number, w: number) => void }) => <div className="grid divide-y divide-border">{irabWord(word, at).filter(x => x.seg.pos !== 'DET').map((x, i) => <div key={i} className="seg grid grid-cols-[minmax(4.4rem,auto)_minmax(0,1fr)] items-start gap-x-4 py-3.5">
+export const Irab = ({ word, at, onRef }: { word: Word; at: string; onRef?: (v: number, w: number) => void }) => <div className="grid divide-y divide-border">{irabWord(word, at).filter(x => x.seg.pos !== 'DET').map((x, i) => <div key={i} className="seg seg-mark grid grid-cols-[minmax(4.4rem,auto)_minmax(0,1fr)] items-start gap-x-4 py-3.5" style={{ '--seg-c': segColor(x.seg) } as React.CSSProperties}>
   <span className="quran-face text-[1.75rem] leading-[1.7]">{shown(word, x.seg)}</span><div className="grid gap-1.5 pt-1.5 text-[1.08rem] leading-relaxed">{x.lines.map((l, j) => {
     const token = l.refText ? `«${l.refText}»` : '', idx = onRef && l.ref && token ? l.text.indexOf(token) : -1
     if (idx < 0) return <p key={j} className={`line ${l.kind}`}>{l.text}</p>
@@ -163,22 +190,29 @@ function WordSheet({ sura, s, startV, startW }: { sura: Sura; s: number; startV:
     const dx = e.changedTouches[0].clientX - st.x, dy = e.changedTouches[0].clientY - st.y
     if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) step(dx < 0 ? 1 : -1)
   }
+  const caseKey = tint(word), caseC = caseKey === 'h' ? 'var(--b)' : arcColor(caseKey)
   return <div>
     <div className="word-strip mb-3" role="tablist" aria-label="كلمات الآية">{words.map((wd, idx) => {
       const i = idx + 1, active = i === w, isLink = linked.has(i)
       return <button key={i} ref={active ? activePill : undefined} type="button" role="tab" aria-selected={active} className={cn('word-pill quran-face press', active && 'focus', isLink && !active && 'linked')} onClick={() => goWord(v, i, i >= w ? 1 : -1)}>{wd.text}</button>
     })}</div>
     <div key={`${v}:${w}`} className={dir === 1 ? 'slide-next' : dir === -1 ? 'slide-prev' : 'swap'}>
-      <div className="flex items-center justify-between gap-2 touch-pan-y" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-        <Button look="soft" size="icon" icon={ChevronRight} aria-label="الكلمة السابقة" disabled={!hasPrev} onClick={() => step(-1)} />
-        <p className={`quran-face word-big w t-${tint(word)}`}>{word.text}</p>
-        <Button look="soft" size="icon" icon={ChevronLeft} aria-label="الكلمة التالية" disabled={!hasNext} onClick={() => step(1)} />
+      <div className="word-stage touch-pan-y" style={{ '--case-c': caseC } as React.CSSProperties} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+        <div className="flex items-center justify-between gap-2">
+          <Button look="soft" size="icon" className="bg-card! shadow-sm" icon={ChevronRight} aria-label="الكلمة السابقة" disabled={!hasPrev} onClick={() => step(-1)} />
+          <p className={`quran-face word-big w t-${caseKey}`}>{word.text}</p>
+          <Button look="soft" size="icon" className="bg-card! shadow-sm" icon={ChevronLeft} aria-label="الكلمة التالية" disabled={!hasNext} onClick={() => step(1)} />
+        </div>
+        <div className="mt-2.5 flex items-center justify-center gap-2">
+          {CASE_LABEL[caseKey] && <span className="case-badge"><span className="case-swatch" aria-hidden />{CASE_LABEL[caseKey]}</span>}
+          <span className="text-[.84rem] text-muted-foreground">{ar(w)} من {ar(words.length)}</span>
+        </div>
       </div>
-      <ArcChips arcs={arcs} words={words} focus={w} onPick={nw => goWord(v, nw, nw >= w ? 1 : -1)} className="mt-2 justify-center" />
-      <div className="my-4 grid grid-cols-2 gap-2.5"><Listen look="main" className="col-span-2" icon={AudioLines} label="اسمع الكلمة وإعرابها" id={`iw${s}:${v}:${w}`} act={() => listenIrab(sura, s, v, w)} /><Listen label="اسمع الكلمة" id={`w${s}:${v}:${w}`} act={() => playWord(s, v, w)} /><Listen label="اسمع الآية" id={`v${s}:${v}`} act={() => playVerse(s, v)} /></div>
+      <ArcChips arcs={arcs} words={words} focus={w} onPick={nw => goWord(v, nw, nw >= w ? 1 : -1)} className="mt-3 justify-center" />
+      <div className="my-4 grid grid-cols-2 gap-2.5"><Listen look="main" className="col-span-2" icon={AudioLines} label="اسمع الكلمة وإعرابها" id={`iw${s}:${v}:${w}`} act={() => listenIrab(sura, s, v, w)} /><Listen className="px-3! text-[.95rem] whitespace-nowrap" label="اسمع الكلمة" id={`w${s}:${v}:${w}`} act={() => playWord(s, v, w)} /><Listen className="px-3! text-[.95rem] whitespace-nowrap" label="اسمع الآية" id={`v${s}:${v}`} act={() => playVerse(s, v)} /></div>
       <Irab word={word} at={`${s}:${v}:${w}`} onRef={(rv, rw) => goWord(rv, rw, rv > v || (rv === v && rw > w) ? 1 : -1)} />
-      {main.map((g, i) => { const m = morph(g); return m && <p key={i} className="morph text-[.98rem] text-muted-foreground">{main.length > 1 ? `${g.t} (${POS_AR[g.pos] ?? 'كلمة'}): ${m}` : m}</p> })}
-      {roots.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{roots.map(r => <button key={r} type="button" className="root-chip press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-secondary px-3.5 text-[.95rem] font-semibold" onClick={() => openRoot(r)}><Search className="size-4 text-gold" aria-hidden />مواضع الجذر: {formatRoot(r)}</button>)}</div>}
+      {main.some(g => morph(g)) && <div className="mt-3.5 grid gap-2">{main.map((g, i) => { const m = morph(g); return m && <div key={i} className="morph flex flex-wrap items-center gap-1.5">{main.length > 1 && <span className="text-[.88rem] font-semibold text-muted-foreground">{g.t} ({POS_AR[g.pos] ?? 'كلمة'}):</span>}{m.split('، ').map(tag => <span key={tag} className="morph-pill">{tag}</span>)}</div> })}</div>}
+      {roots.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{roots.map(r => <button key={r} type="button" className="root-chip press inline-flex min-h-10 items-center gap-1.5 rounded-full bg-secondary px-3.5 text-[.95rem] font-semibold ring-1 ring-border/70" onClick={() => openRoot(r)}><Search className="size-4 text-gold" aria-hidden />مواضع الجذر: {formatRoot(r)}</button>)}</div>}
       {les.length > 0 && <><h3 className="mt-5 mb-2.5 font-semibold">اشرح لي</h3><div className="flex flex-wrap gap-2">{les.map(l => <Button key={l.id} size="sm" className="chip" onClick={() => go(`l-${l.id}`)}>{l.title}</Button>)}</div></>}
       <Group className="mt-5 bg-secondary/60!"><Row icon={BookOpenText} title="إعراب الآية كاملة" onClick={() => void openVerse(s, v)} /><Row icon={Copy} title="انسخ إعراب الكلمة" onClick={() => void copyText(`${formatWordIrab(word, `${s}:${v}:${w}`)}\n(${verseName(s, v)})`, 'نُسخ إعراب الكلمة')} /><Row icon={SquarePen} title="اكتب ملاحظة" onClick={() => noteFor(`${s}:${v}`, `«${word.text}»: `)} /></Group>
       <Source />
@@ -247,20 +281,37 @@ const VerseCard = memo(function VerseCard({ words, s, v, marked, notes, arcsMode
   useEffect(() => { if (!arcsMode && picked) setPicked(0) }, [arcsMode, picked])
   const pickWord = (w: number): void => { if (w === picked) void openWord(s, v, w); else setPicked(w) }
   const summary = picked > 0 && words[picked - 1] ? irabWord(words[picked - 1], `${s}:${v}:${picked}`).filter(x => x.seg.pos !== 'DET').map(x => x.lines[0]?.text).filter(Boolean).join(' · ') : ''
+  const pickedCase = picked > 0 && words[picked - 1] ? tint(words[picked - 1]) : ''
   return <section className="verse" id={`v${v}`}>
     {arcsMode ? <SyntaxVerse words={words} s={s} v={v} focus={picked} onWord={pickWord} /> : <Verse words={words} s={s} v={v} />}
-    {arcsMode && picked > 0 && words[picked - 1] && <div className="mb-2 flex items-center gap-2 rounded-2xl bg-secondary/70 px-3.5 py-2 text-[.95rem]">
-      <p className="min-w-0 flex-1 truncate"><b className="quran-face me-1.5 font-normal text-[1.15rem]">{words[picked - 1].text}:</b>{summary}</p>
-      <Button look="main" size="sm" onClick={() => void openWord(s, v, picked)}>افتح التفاصيل</Button>
-      <Button look="plain" size="icon" className="size-9!" icon={X} aria-label="إخفاء الروابط" onClick={() => setPicked(0)} />
+    {arcsMode && picked > 0 && words[picked - 1] && <div className="swap mb-2 flex flex-col gap-2.5 rounded-2xl bg-secondary/80 px-3.5 py-2.5 text-[.95rem] ring-1 ring-border/70 sm:flex-row sm:items-center">
+      <div className="flex min-w-0 flex-1 items-start gap-2.5">
+        <span className="mt-2 size-2.5 shrink-0 rounded-full" style={{ background: pickedCase === 'h' ? 'var(--b)' : arcColor(pickedCase) }} aria-hidden />
+        <p className="min-w-0 flex-1 leading-relaxed"><b className="quran-face me-1.5 font-normal text-[1.2rem]">{words[picked - 1].text}:</b>{summary}</p>
+        <Button look="plain" size="icon" className="size-9! sm:order-last" icon={X} aria-label="إخفاء الروابط" onClick={() => setPicked(0)} />
+      </div>
+      <Button look="main" size="sm" className="w-full sm:w-auto" onClick={() => void openWord(s, v, picked)}>افتح التفاصيل</Button>
     </div>}
-    <div className="mt-1 flex items-center gap-0.5"><span className="me-auto" aria-label={`آية ${v}`}><Medal n={v} /></span>
-      <Listen iconOnly look="plain" size="icon" label="اسمع" icon={Play} id={`s${s}:${v}`} act={() => playFrom(s, v)} />
-      <Button look="plain" size="icon" icon={Copy} aria-label="انسخ الآية" onClick={() => void copyText(`${words.map(w => w.text).join(' ')} (${verseName(s, v)})`, 'نُسخت الآية')} />
-      <Button look="plain" size="icon" icon={Bookmark} aria-label="علامة" aria-pressed={marked} className={marked ? 'text-gold! *:fill-current' : ''} onClick={() => void toggleMark(`${s}:${v}`, marked)} />
-      <Button look="plain" size="icon" icon={StickyNote} aria-label={notes ? `ملاحظات (${ar(notes)})` : 'ملاحظة'} className={notes ? 'text-gold!' : ''} onClick={() => noteFor(`${s}:${v}`)} />
-      <Button size="sm" className="ms-1" onClick={() => void openVerse(s, v)}>إعراب الآية</Button></div><TafsirFold s={s} v={v} /></section>
+    <div className="mt-1.5 flex flex-wrap items-center gap-1"><span className="me-auto" aria-label={`آية ${v}`}><Medal n={v} /></span>
+      <Listen iconOnly look="plain" size="icon" className="size-10! sm:size-11!" label="اسمع" icon={Play} id={`s${s}:${v}`} act={() => playFrom(s, v)} />
+      <Button look="plain" size="icon" className="size-10! sm:size-11!" icon={Copy} aria-label="انسخ الآية" onClick={() => void copyText(`${words.map(w => w.text).join(' ')} (${verseName(s, v)})`, 'نُسخت الآية')} />
+      <Button look="plain" size="icon" aria-label="علامة" aria-pressed={marked} className={cn('size-10! sm:size-11!', marked && 'text-gold! *:fill-current')} icon={Bookmark} onClick={() => void toggleMark(`${s}:${v}`, marked)} />
+      <Button look="plain" size="icon" aria-label={notes ? `ملاحظات (${ar(notes)})` : 'ملاحظة'} className={cn('size-10! sm:size-11!', notes > 0 && 'text-gold!')} icon={StickyNote} onClick={() => noteFor(`${s}:${v}`)} />
+      <Button size="sm" className="ms-0.5 px-3! text-[.9rem] whitespace-nowrap" onClick={() => void openVerse(s, v)}>إعراب الآية</Button></div><TafsirFold s={s} v={v} /></section>
 })
+function ReadProgress() {
+  const [pct, setPct] = useState(0)
+  useEffect(() => {
+    const f = (): void => {
+      const max = document.documentElement.scrollHeight - innerHeight
+      setPct(max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : 0)
+    }
+    f()
+    addEventListener('scroll', f, { passive: true })
+    return () => removeEventListener('scroll', f)
+  }, [])
+  return <div className="read-progress" aria-hidden><span style={{ transform: `scaleX(${pct.toFixed(4)})` }} /></div>
+}
 function SaveSura({ s }: { s: number }) {
   const { reciter } = useStore(player), [step, tick] = useState(''), off = useRef(false), saved = useQuery({ queryKey: ['saved', reciter.id, s], queryFn: () => isSaved(reciter, s) }).data
   if (!canSave()) return null
@@ -283,9 +334,10 @@ function IrabRow({ sura, s, v }: { sura?: Sura; s: number; v: number }) {
 }
 export function Reader({ s, at }: { s: number; at: number }) {
   const { data: sura, error } = useSura(s), marks = useTable('marks'), notes = useTable('notes'), [colour, paint] = useSetting('colour', true), [arcs, setArcs] = useSetting('arcs', false), { reciter } = useStore(player)
-  const [whole, fill] = useState(false), [now, setNow] = useState(at || 1), box = useRef<HTMLDivElement>(null)
+  const [whole, fill] = useState(false), [now, setNow] = useState(at || 1), [caseFilter, setCaseFilter] = useState(''), box = useRef<HTMLDivElement>(null)
   const marked = new Set(marks.map(m => m.id)), noted = new Map<string, number>()
   for (const n of notes) noted.set(n.ref, (noted.get(n.ref) ?? 0) + 1)
+  useEffect(() => { if (!colour && caseFilter) setCaseFilter('') }, [colour, caseFilter])
   useEffect(() => { if (sura) startTransition(() => fill(true)) }, [sura])
   useLayoutEffect(() => { const x = sura && at ? document.getElementById(`v${at}`) : null; if (!x) return
     // الآيات البعيدة ارتفاعها تقديري حتى تُرسم، فنعيد الضبط بضع لقطات ما لم يلمس المستخدم الشاشة
@@ -304,14 +356,16 @@ export function Reader({ s, at }: { s: number; at: number }) {
   if (error) throw error
   return <Page title={`سورة ${SURAS[s - 1]}`} up="mushaf" hero ready={!!sura} actions={<>
     <Button look="glass" size="sm" className="h-12" aria-label="اذهب إلى آية" onClick={() => showSheet('اذهب إلى آية', <JumpGrid s={s} at={now} />)}>آية {ar(now)}<ChevronDown className="size-4.5" aria-hidden /></Button></>}>
-    <header className="night lines relative -mt-16 overflow-hidden rounded-[2rem] px-5 pt-20 pb-6 text-center">
-      <h1 className="text-[2.3rem] leading-tight font-semibold">سورة {SURAS[s - 1]}</h1><p className="mt-1 text-muted-foreground">{verses(COUNTS[s - 1])}، اضغط أي كلمة لترى إعرابها</p>
-      {s !== 1 && s !== 9 && <p className="quran-face mt-3 text-[1.9rem] leading-[2]">{BASMALA}</p>}
+    <ReadProgress />
+    <header className="night lines relative -mt-16 rounded-[2rem] px-5 pt-20 pb-6 text-center">
+      <div className="mb-1 flex justify-center"><span className="glass rounded-full px-3.5 py-0.5 text-[.82rem] font-semibold text-gold">سورة رقم {ar(s)}</span></div>
+      <h1 className="text-[2.35rem] leading-tight font-semibold">سورة {SURAS[s - 1]}</h1><p className="mt-1 text-muted-foreground">{verses(COUNTS[s - 1])}، اضغط أي كلمة لترى إعرابها</p>
+      {s !== 1 && s !== 9 && <div className="basmala-orn"><p className="quran-face text-[1.95rem] leading-[1.9]">{BASMALA}</p></div>}
       <div className="mt-4 flex flex-wrap justify-center gap-2.5"><Listen look="main" label="اسمع السورة" icon={Play} id={`s${s}:1`} act={() => playFrom(s, 1)} /><Button look="glass" icon={Mic} aria-label="القارئ" onClick={pickReciter}><span className="max-w-[11rem] truncate">{reciter.name.split('،')[0]}</span></Button></div>
     </header>
     <Group className="mt-4"><Row icon={BookOpenText} title="صفحة المصحف" sub={`من الآية ${ar(now)}`} href={`#a-${s}-${now}`} /><IrabRow sura={sura} s={s} v={now} /><Row icon={Palette} title="لوّن حالات الإعراب" end={<Switch label="لوّن حالات الإعراب" checked={colour} onChange={paint} />} /><Row icon={Link2} title="أظهر روابط الإعراب" sub="اضغط أي كلمة لرؤية ارتباطها داخل الآية" end={<Switch label="أظهر روابط الإعراب" checked={arcs} onChange={setArcs} />} /><SaveSura s={s} /></Group>
-    {colour && <Legend className="mt-5 px-2" />}
-    <div ref={box} className={cn('reader mt-4 rounded-[2rem] bg-card px-4', !colour && 'plainink')} data-s={s}>{sura?.slice(0, whole ? undefined : Math.max(at + 8, 16)).map((w, i) => <VerseCard key={i} words={w} s={s} v={i + 1} marked={marked.has(`${s}:${i + 1}`)} notes={noted.get(`${s}:${i + 1}`) ?? 0} arcsMode={arcs} />)}</div>
+    {colour && <div className="mt-5 flex flex-wrap items-center justify-between gap-2 px-1"><Legend active={caseFilter} onPick={k => setCaseFilter(c => (c === k ? '' : k))} />{caseFilter && <button type="button" className="press rounded-full bg-secondary px-3 py-1 text-[.82rem] font-semibold text-foreground" onClick={() => setCaseFilter('')}>إظهار الكل</button>}</div>}
+    <div ref={box} className={cn('reader card mt-4 rounded-[2rem] bg-card px-4', !colour && 'plainink', colour && caseFilter && `filter-${caseFilter}`)} data-s={s}>{sura?.slice(0, whole ? undefined : Math.max(at + 8, 16)).map((w, i) => <VerseCard key={i} words={w} s={s} v={i + 1} marked={marked.has(`${s}:${i + 1}`)} notes={noted.get(`${s}:${i + 1}`) ?? 0} arcsMode={arcs} />)}</div>
     <Heading className="sr-only">التنقل بين السور</Heading>
     <Group className="mt-5">{s < 114 && <Row icon={ListOrdered} title={`التالية: ${SURAS[s]}`} href={`#s-${s + 1}`} />}{s > 1 && <Row icon={ListOrdered} title={`السابقة: ${SURAS[s - 2]}`} href={`#s-${s - 1}`} />}</Group>
   </Page>

@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, Minus, RotateCcw, X } from 'lucide-react'
+import { ArrowLeft, Award, Check, ChevronDown, Minus, RotateCcw, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { playVerse, tone } from './audio.ts'
 import { Button, Group, Heading, LinkButton, Listen, Page, Segmented, Skeleton } from './components.tsx'
@@ -50,9 +50,10 @@ function Marks({ past }: { past: Past[] }) {
   const tally = new Map<string, number>()
   for (const p of past) for (const id of p.missed ?? []) tally.set(id, (tally.get(id) ?? 0) + 1)
   const weak = [...tally.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([id, n]) => ({ l: lesson(id), n })).filter((x): x is { l: NonNullable<ReturnType<typeof lesson>>; n: number } => !!x.l)
-  return <><Heading>علاماتك</Heading><div className="marks rounded-3xl bg-card p-5"><div className="flex justify-between"><p>آخر علامة <b className="text-[1.3rem]">{num(past.at(-1)!.mark)}</b></p><p>أعلى علامة <b className="text-[1.3rem]">{num(best)}</b></p></div>
-    <ol className="mt-4 flex items-end gap-2">{last.map(p => <li key={p.at} className="flex flex-1 flex-col items-center gap-1 text-[.85rem]"><span>{num(p.mark)}</span><span className="w-full max-w-9 rounded-t-lg bg-gold" style={{ height: `${Math.max(p.mark * 0.55, 0.25)}rem` }} aria-hidden /></li>)}</ol>
-    {weak.length > 0 && <div className="mt-5 border-t border-border pt-4"><p className="mb-2.5 text-[.95rem] font-semibold text-muted-foreground">أكثر ما يحتاج مراجعة</p><div className="flex flex-wrap gap-2">{weak.map(({ l, n }) => <LinkButton key={l.id} size="sm" href={`#l-${l.id}`}>{l.title} ({ar(n)})</LinkButton>)}</div></div>}
+  const barColor = (m: number): string => (m >= 8 ? 'bg-good' : m >= 5 ? 'bg-gold' : 'bg-destructive/80')
+  return <><Heading>علاماتك</Heading><div className="marks card rounded-3xl bg-card p-5"><div className="flex justify-between"><p>آخر علامة <b className="text-[1.3rem]">{num(past.at(-1)!.mark)}</b></p><p>أعلى علامة <b className="text-[1.3rem]">{num(best)}</b></p></div>
+    <ol className="mt-4 flex items-end gap-2 border-b border-border pb-1">{last.map(p => <li key={p.at} className="flex flex-1 flex-col items-center gap-1 text-[.82rem]"><span className="text-muted-foreground">{num(p.mark)}</span><span className={cn('w-full max-w-9 rounded-t-lg transition-[height] duration-500', barColor(p.mark))} style={{ height: `${Math.max(p.mark * 0.55, 0.3)}rem` }} aria-hidden /></li>)}</ol>
+    {weak.length > 0 && <div className="mt-5"><p className="mb-2.5 text-[.95rem] font-semibold text-muted-foreground">أكثر ما يحتاج مراجعة</p><div className="flex flex-wrap gap-2">{weak.map(({ l, n }) => <LinkButton key={l.id} size="sm" href={`#l-${l.id}`}>{l.title} ({ar(n)})</LinkButton>)}</div></div>}
   </div></>
 }
 const Icon = ({ v }: { v: Checked['verdict'] }) => (v === 'right' ? <Check className="size-6 text-good" aria-label="صحيح" /> : v === 'near' ? <Minus className="size-6 text-gold" aria-label="لم يُحسب" /> : <X className="size-6 text-destructive" aria-label="خطأ" />)
@@ -71,15 +72,19 @@ function Question({ x, n, total, onNext }: { x: Item; n: number; total: number; 
     void getSura(x.s).then(sura => Promise.all(reviewKeys(sura, x, p).map(k => grade(k, false)))).then(() => refresh('review'))
   }
   const bad = parts?.filter(p => p.verdict === 'wrong').length ?? 0
-  return <div className="exam swap"><p className="count mb-2 text-muted-foreground">الكلمة {ar(n + 1)} من {ar(total)}</p><div className="mb-5 flex gap-1" aria-hidden>{Array.from({ length: total }, (_, i) => <span key={i} className={cn('h-1.5 flex-1 rounded-full', i < n ? 'bg-gold' : i === n ? 'bg-foreground' : 'bg-secondary')} />)}</div>
-    <div className="plainink mb-4 rounded-[2rem] bg-card px-5 py-3"><Verse words={x.words} s={x.s} v={x.v} focus={x.w} onWord={w => { if (parts) void openWord(x.s, x.v, w) }} /><span className="text-muted-foreground">{verseName(x.s, x.v)}</span></div>
+  return <div className="exam swap"><p className="count mb-2 text-muted-foreground">الكلمة {ar(n + 1)} من {ar(total)}</p><div className="mb-5 flex gap-1" aria-hidden>{Array.from({ length: total }, (_, i) => <span key={i} className={cn('h-1.5 flex-1 rounded-full transition-colors duration-300', i < n ? 'bg-gold' : i === n ? 'bg-foreground' : 'bg-secondary')} />)}</div>
+    <div className="plainink card mb-4 rounded-[2rem] bg-card px-5 py-3"><Verse words={x.words} s={x.s} v={x.v} focus={x.w} onWord={w => { if (parts) void openWord(x.s, x.v, w) }} /><span className="text-muted-foreground">{verseName(x.s, x.v)}</span></div>
     <h2 className="mb-3 text-[1.3rem] leading-relaxed font-semibold">أعرب <span className="quran-face text-[1.7rem] font-normal">{x.text}</span>{x.text !== x.whole && <> من <span className="quran-face text-[1.7rem] font-normal">{x.whole}</span></>}</h2>
     {!parts ? <><div className="group-list overflow-hidden rounded-3xl bg-card">{slots.map(k => <div key={k} data-slot={k}>
-      <button type="button" className="row flex min-h-14 w-full items-center gap-3 px-4 text-start" aria-expanded={open === k} onClick={() => show(open === k ? null : k)}><span className="flex-1 text-muted-foreground">{LABEL[k]}</span><b className={cn(!a[k] && 'font-normal text-muted-foreground')}>{a[k] ?? 'اختر'}</b></button>
+      <button type="button" className="row flex min-h-14 w-full items-center gap-3 px-4 text-start" aria-expanded={open === k} onClick={() => show(open === k ? null : k)}>
+        <span className="flex flex-1 items-center gap-2 text-muted-foreground">{a[k] && <Check className="size-4 text-good" aria-hidden />}{LABEL[k]}</span>
+        <b className={cn(!a[k] && 'font-normal text-muted-foreground')}>{a[k] ?? 'اختر'}</b>
+        <ChevronDown className={cn('size-4 text-muted-foreground transition-transform', open === k && 'rotate-180')} aria-hidden />
+      </button>
       {open === k && <div className="swap flex flex-wrap gap-2 px-4 pt-3 pb-4">{choices(k, a).map(o => <button key={o} type="button" aria-pressed={a[k] === o} className={cn('pickone press min-h-11 rounded-full px-4', a[k] === o ? 'bg-primary font-semibold text-primary-foreground' : 'bg-secondary')} onClick={() => choose(k, o)}>{o}</button>)}</div>}</div>)}</div>
       <div className="mt-4 grid gap-2"><Button look="main" size="wide" disabled={!ready} onClick={correct}>صحّح إعرابي</Button>{!ready && <Button look="plain" size="sm" onClick={correct}>لا أعرف الباقي، صحّح</Button>}</div></>
       : <div role="status"><p className={cn('mb-3 text-[1.15rem] font-semibold', bad ? 'text-destructive' : 'text-good')}>{bad ? `${count(bad, 'غلط في جزء واحد', 'غلط في جزأين', 'أجزاء غلط', 'جزءًا غلط')}` : 'إعرابك صحيح.'}</p>
-        <Corrections parts={parts} /><p className="mt-3 rounded-3xl bg-card px-4 py-3.5"><span className="text-muted-foreground">الإعراب كاملًا: </span>{x.full}.</p>
+        <Corrections parts={parts} /><p className="card mt-3 rounded-3xl bg-card px-4 py-3.5"><span className="text-muted-foreground">الإعراب كاملًا: </span>{x.full}.</p>
         <div className="mt-4 grid gap-2.5"><Button ref={nextB} look="main" size="wide" className="main" icon={n + 1 >= total ? undefined : ArrowLeft} onClick={() => onNext({ x, parts })}>{n + 1 >= total ? 'علامتي' : 'الكلمة التالية'}</Button><Listen size="sm" className="justify-self-start" label="اسمع الآية" id={`v${x.s}:${x.v}`} act={() => playVerse(x.s, x.v)} /></div></div>}
   </div>
 }
@@ -88,7 +93,7 @@ const Corrections = ({ parts }: { parts: Checked[] }) => <ul className="fixes gr
   {p.verdict !== 'right' && <p className="mt-0.5 text-muted-foreground">{p.why}</p>}</div></li>)}</ul>
 function Result({ done, again }: { done: Done[]; again: () => void }) {
   const all = done.flatMap(d => d.parts), m = mark(all), wrong = done.filter(d => d.parts.some(p => p.verdict === 'wrong')), n = all.filter(p => p.verdict === 'wrong').length
-  return <div className="result swap"><section className="night lines rounded-[2rem] px-6 py-8 text-center" role="status"><p className="score text-[3.4rem] leading-none font-semibold">{num(m)}<span className="text-[1.5rem] text-muted-foreground"> من ١٠</span></p>
+  return <div className="result swap"><section className="night lines rounded-[2rem] px-6 py-8 text-center" role="status">{m >= 8 && <span className="mx-auto mb-3 grid size-14 place-items-center rounded-full bg-gold/20 text-gold"><Award className="size-8" aria-hidden /></span>}<p className="score text-[3.4rem] leading-none font-semibold">{num(m)}<span className="text-[1.5rem] text-muted-foreground"> من ١٠</span></p>
     <p className="mt-4 text-[1.1rem]">{n ? `${count(n, 'عندك غلطة واحدة', 'عندك غلطتان', 'غلطات', 'غلطة')}. هذه هي، ومع كل واحدة سببها ودرسها.` : 'كل إعرابك صحيح.'}</p></section>
     {wrong.map(d => { const bad = d.parts.filter(p => p.verdict === 'wrong'), ls = [...new Set(bad.map(p => p.lesson))].map(lesson).filter(l => !!l); return <section key={d.x.key} className="mt-5"><h2 className="mb-2 flex items-baseline justify-between gap-3 px-1"><span className="quran-face text-[1.7rem] font-normal">{d.x.text}</span><span className="text-[.95rem] text-muted-foreground">{verseName(d.x.s, d.x.v)}</span></h2>
       <Corrections parts={bad} /><div className="mt-2.5 flex flex-wrap gap-2">{ls.map(l => <LinkButton key={l.id} size="sm" href={`#l-${l.id}`}>درس {l.title}</LinkButton>)}<Button size="sm" look="plain" onClick={() => void openWord(d.x.s, d.x.v, d.x.w)}>الإعراب كاملًا</Button></div></section> })}

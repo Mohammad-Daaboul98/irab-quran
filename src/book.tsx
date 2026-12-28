@@ -16,13 +16,14 @@ import { erase, qc, refresh, setSetting, useSetting, useSura, useTable, write } 
 import { closeSheet, cn, copyText, showSheet, toast } from './ui.ts'
 declare global { interface Window { flutter_inappwebview?: { callHandler(name: string, ...a: unknown[]): Promise<unknown> } } }
 const when = (t: number): string => new Date(t).toLocaleDateString('ar-u-nu-arab', { day: 'numeric', month: 'long' })
-const Empty = ({ children }: { children: string }) => <div className="empty mt-4 rounded-[2rem] bg-card px-6 py-10 text-center text-muted-foreground"><NotebookPen className="mx-auto mb-3 size-9" strokeWidth={1.4} aria-hidden />{children}</div>
+const Empty = ({ children }: { children: string }) => <div className="empty mt-4 rounded-[2rem] bg-card px-6 py-11 text-center text-muted-foreground"><span className="mx-auto mb-3.5 grid size-14 place-items-center rounded-2xl bg-secondary/85 text-primary ring-1 ring-border/60"><NotebookPen className="size-7" strokeWidth={1.6} aria-hidden /></span><p className="mx-auto max-w-[26rem] leading-relaxed">{children}</p></div>
 const card = 'card mt-3 rounded-3xl bg-card px-5 py-4'
 
 export function Book({ tab }: { tab: string }) {
-  const tabs: [string, string][] = [['notes', 'ملاحظاتي'], ['marks', 'علاماتي'], ['examples', 'أمثلتي']], i = tabs.findIndex(t => t[0] === tab)
-  return <Page title="دفتري">
-    <nav className="tabs relative mb-4 flex rounded-2xl bg-secondary p-1" aria-label="أقسام الدفتر"><span aria-hidden className="absolute inset-y-1 start-1 w-[calc((100%-.5rem)/3)] rounded-xl bg-card shadow-sm transition-transform duration-300 ease-out" style={{ transform: `translateX(${i * -100}%)` }} />{tabs.map(([k, t]) => <a key={k} href={`#book-${k}`} aria-current={k === tab ? 'page' : undefined} className={cn('relative grid min-h-12 flex-1 place-items-center', k === tab && 'font-semibold')}>{t}</a>)}</nav>
+  const nCount = useTable('notes').length, mCount = useTable('marks').length, eCount = useTable('examples').length
+  const tabs: [string, string, number][] = [['notes', 'ملاحظاتي', nCount], ['marks', 'علاماتي', mCount], ['examples', 'أمثلتي', eCount]], i = tabs.findIndex(t => t[0] === tab)
+  return <Page title="دفتري" sub="ملاحظاتك وعلاماتك وأمثلتك المعربة في مكان واحد">
+    <nav className="tabs relative mb-4 flex rounded-2xl bg-secondary p-1" aria-label="أقسام الدفتر"><span aria-hidden className="absolute inset-y-1 start-1 w-[calc((100%-.5rem)/3)] rounded-xl bg-card shadow-sm transition-transform duration-300 ease-out" style={{ transform: `translateX(${i * -100}%)` }} />{tabs.map(([k, t, cnt]) => <a key={k} href={`#book-${k}`} aria-current={k === tab ? 'page' : undefined} className={cn('relative flex min-h-12 flex-1 items-center justify-center gap-1.5', k === tab && 'font-semibold')}>{t}{cnt > 0 && <span className="rounded-full bg-secondary/90 px-1.5 py-0.5 text-[.75rem] font-normal text-muted-foreground">{ar(cnt)}</span>}</a>)}</nav>
     {tab === 'marks' ? <Marks /> : tab === 'examples' ? <Examples /> : <Notes />}
   </Page>
 }
@@ -85,7 +86,7 @@ export function applyLook(theme: string, size: number, glass: string): void {
   // الأجهزة الضعيفة تأخذ سطحًا سادة بدل الزجاج، فيبقى التمرير سريعًا
   const weak = ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 3
   r.dataset.glass = glass === 'off' || (glass === 'auto' && weak) ? 'off' : 'on'
-  const color = theme === 'sepia' ? '#f5efe0' : dark ? '#06100d' : '#eaf0ec'
+  const color = theme === 'sepia' ? '#f4ede0' : dark ? '#06100d' : '#ecf1ed'
   document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', color))
 }
 export function useLook(): void {
@@ -114,7 +115,7 @@ export function Settings() {
     <Group><InstallRow /><Row icon={UserRound} title="اسمك" end={<input id="nm" value={name} onChange={e => setName(e.target.value.trimStart())} autoComplete="off" aria-label="اسمك" placeholder="اكتبه هنا" className="min-h-11 w-1/2 rounded-xl bg-secondary px-3 outline-none focus:ring-2 focus:ring-ring" />} /></Group>
     <Heading>المظهر</Heading>
     <Group><Block title="الألوان"><Segmented label="الألوان" value={theme} options={[['auto', 'تلقائي'], ['light', 'فاتح'], ['sepia', 'ورقي'], ['dark', 'داكن']]} onChange={setTheme} /></Block>
-      <Block title="حجم خط القرآن"><div className="flex items-center gap-4"><Type className="size-4" aria-hidden /><input id="sz" type="range" min=".8" max="1.6" step=".1" value={size} aria-label="حجم خط القرآن" onChange={e => setSize(+e.target.value)} className="h-11 flex-1 accent-primary" /><Type className="size-7" aria-hidden /></div>{sample && <Verse words={sample} s={112} v={1} />}</Block>
+      <Block title="حجم خط القرآن"><div className="flex items-center gap-4"><Type className="size-4 text-muted-foreground" aria-hidden /><input id="sz" type="range" min=".8" max="1.6" step=".1" value={size} aria-label="حجم خط القرآن" onChange={e => setSize(+e.target.value)} className="size-range flex-1" /><Type className="size-7 text-muted-foreground" aria-hidden /></div>{sample && <div className="mt-3 rounded-2xl bg-secondary/55 px-4 py-3 text-center ring-1 ring-border/70"><Verse words={sample} s={112} v={1} /></div>}</Block>
       <Block title="الزجاج"><Segmented label="الزجاج" value={glass} options={[['auto', 'تلقائي'], ['on', 'شفاف'], ['off', 'سادة']]} onChange={setGlass} /></Block></Group>
     <Heading>الصوت</Heading>
     <Group><Row icon={Volume2} title="القارئ" label="القارئ" value={reciter.name} onClick={pickReciter} /><VoiceRows /><Row title="نغمة الصح والخطأ" sub="نغمة قصيرة بعد كل جواب في التمارين" end={<Switch label="نغمة الصح والخطأ" checked={tones} onChange={setTones} />} />
