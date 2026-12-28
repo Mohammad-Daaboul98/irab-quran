@@ -39,6 +39,16 @@ export function firstOn(pack: Pack, p: number): [number, number] {
 export const holds = (pack: Pack, p: number, s: number, v: number): boolean => pack.pages[p - 1].l.some(l => l[0] === 't' && l[1].some(r => r[0] === s && r[1] === v))
 export const pageOf = (pack: Pack, s: number, v: number): number => pack.first.get(`${s}:${Math.min(v, countIn(pack, s))}`) ?? 1
 export const surasOn = (pack: Pack, p: number): number[] => [...new Set(pack.pages[p - 1].l.flatMap(l => (l[0] === 't' ? l[1].map(r => r[0]) : [])))]
+/** النص الكامل لآية داخل صفحات هذه الرواية، حتى لو انقسمت على صفحتين */
+export function ayahTextIn(pack: Pack, s: number, v: number): string {
+  const start = pageOf(pack, s, v), parts: string[] = []
+  for (let p = start; p <= Math.min(LAST, start + 2); p++) {
+    let found = false
+    for (const l of pack.pages[p - 1].l) if (l[0] === 't') for (const [rs, rv, t] of l[1]) if (rs === s && rv === v) { parts.push(t); found = true }
+    if (!found && parts.length) break
+  }
+  return parts.join(' ').trim()
+}
 
 /* ---------- الخطوط ---------- */
 export const TEXT_FONT = 'KFGQPC Hafs'
@@ -47,11 +57,13 @@ const HEADS = 0
 const fileOf = (f: number): string => QCF + (f === HEADS ? 'QCF4_QBSML.woff2' : `QCF4_Hafs_${String(f).padStart(2, '0')}_W.woff2`)
 export const ALL_FONTS = Array.from({ length: 48 }, (_, i) => i)
 const store = async (): Promise<Cache | null> => { try { return 'caches' in window && !window.__IRAB__ ? await caches.open(STORE) : null } catch { return null } }
+const contentTypeFor = (url: string, fallback = 'application/octet-stream'): string => (url.includes('.woff2') ? 'font/woff2' : url.includes('.ttf') ? 'font/ttf' : url.includes('.json') ? 'application/json' : fallback)
 export async function bytes(url: string): Promise<ArrayBuffer> {
   const c = await store(), hit = await c?.match(url); if (hit) return hit.arrayBuffer()
   const r = await fetch(url); if (!r.ok) throw new Error(String(r.status))
   const b = await r.arrayBuffer(); if (!b.byteLength) throw new Error('empty')
-  await c?.put(url, new Response(b.slice(0), { headers: { 'Content-Type': 'font/woff2' } })).catch(() => undefined)
+  const ct = r.headers.get('Content-Type') || contentTypeFor(url)
+  await c?.put(url, new Response(b.slice(0), { headers: { 'Content-Type': ct, 'Content-Length': String(b.byteLength) } })).catch(() => undefined)
   return b
 }
 const live = new Map<string, Promise<void>>(), faces = new Map<string, FontFace>()
@@ -78,4 +90,28 @@ export async function keepAll(tick: (n: number) => void, stopped: () => boolean)
   const have = new Set((await c.keys()).map(k => k.url)), todo = ALL_FONTS.filter(f => !have.has(fileOf(f))); let n = ALL_FONTS.length - todo.length; tick(n)
   const run = async (): Promise<void> => { for (let f = todo.shift(); f !== undefined && !stopped(); f = todo.shift()) { await bytes(fileOf(f)); tick(++n) } }
   const bad = (await Promise.allSettled([run(), run(), run()])).find(x => x.status === 'rejected'); if (bad) throw (bad as PromiseRejectedResult).reason
+}
+async function cachedSize(c: Cache, req: RequestInfo | URL): Promise<number> {
+  const res = await c.match(req); if (!res) return 0
+  const len = Number(res.headers.get('Content-Length') || 0)
+  return len > 0 ? len : (await res.arrayBuffer()).byteLength
+}
+export async function mushafCacheStats(): Promise<{ fonts: number; fontMb: number; riwayat: { id: string; mb: number }[] }> {
+  const c = await store(); if (!c) return { fonts: 0, fontMb: 0, riwayat: [] }
+  const qcfSet = new Set(ALL_FONTS.map(fileOf)), riw = new Map<string, number>()
+  let fonts = 0, fontBytes = 0
+  for (const k of await c.keys()) {
+    if (qcfSet.has(k.url)) { fonts++; fontBytes += await cachedSize(c, k); continue }
+    const m = /\/r\/([a-z]+)\.(?:json|ttf)(?:\?|$)/.exec(k.url)
+    if (m && m[1] !== 'hafs') riw.set(m[1], (riw.get(m[1]) ?? 0) + (await cachedSize(c, k)))
+  }
+  return { fonts, fontMb: fontBytes / 1048576, riwayat: [...riw.entries()].map(([id, b]) => ({ id, mb: b / 1048576 })) }
+}
+export async function dropFonts(): Promise<void> {
+  const c = await store(); if (!c) return
+  for (const f of ALL_FONTS) await c.delete(fileOf(f))
+}
+export async function dropRiwaya(id: string): Promise<void> {
+  const c = await store(); if (!c) return
+  for (const k of await c.keys()) if (new RegExp(`/r/${id}\\.(?:json|ttf)(?:\\?|$)`).test(k.url)) await c.delete(k)
 }

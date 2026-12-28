@@ -1,9 +1,38 @@
-import { getSura, SURAS, type Seg, type Sura, type Word } from './data.ts'
+import { COUNTS, getSura, plain, SURAS, type Seg, type Sura, type Word } from './data.ts'
 import { CASE, fixed, roleText, roleCase, SIGNS, VSIGN } from './irab.ts'
-import { lesson, lessonsFor } from './lessons.ts'
+import { lesson, lessonsFor, matches } from './lessons.ts'
 import { all } from './db.ts'
 import { shuffle } from './ui.ts'
 export type Kind = 'kind' | 'case' | 'role' | 'sign' | 'order'
+export interface ScopeFilter { mode: 'sura' | 'all' | 'juz' | 'lesson'; sura?: number; juz?: number; lesson?: string }
+/** حدود الأجزاء الثلاثين في مصحف المدينة (حفص): [أول سورة، أول آية، آخر سورة، آخر آية] */
+export const JUZ_BOUNDS: [number, number, number, number][] = [
+  [1, 1, 2, 141], [2, 142, 2, 252], [2, 253, 3, 92], [3, 93, 4, 23], [4, 24, 4, 147],
+  [4, 148, 5, 81], [5, 82, 6, 110], [6, 111, 7, 87], [7, 88, 8, 40], [8, 41, 9, 92],
+  [9, 93, 11, 5], [11, 6, 12, 52], [12, 53, 14, 52], [15, 1, 16, 128], [17, 1, 18, 74],
+  [18, 75, 20, 135], [21, 1, 22, 78], [23, 1, 25, 20], [25, 21, 27, 55], [27, 56, 29, 45],
+  [29, 46, 33, 30], [33, 31, 36, 27], [36, 28, 39, 31], [39, 32, 41, 46], [41, 47, 45, 37],
+  [46, 1, 51, 30], [51, 31, 57, 29], [58, 1, 66, 12], [67, 1, 77, 50], [78, 1, 114, 6],
+]
+export function pickInScope(scope: number, filter?: ScopeFilter): [number, number] {
+  if (!filter || filter.mode === 'sura') {
+    const s = (filter?.mode === 'sura' ? filter.sura : scope) || 78 + Math.floor(Math.random() * 37)
+    return [s, 1 + Math.floor(Math.random() * COUNTS[s - 1])]
+  }
+  if (filter.mode === 'juz') {
+    const [ss, sv, es, ev] = JUZ_BOUNDS[Math.min(Math.max((filter.juz ?? 30) - 1, 0), 29)]
+    const s = ss + Math.floor(Math.random() * (es - ss + 1))
+    const lo = s === ss ? sv : 1, hi = s === es ? ev : COUNTS[s - 1]
+    return [s, lo + Math.floor(Math.random() * (hi - lo + 1))]
+  }
+  const s = 1 + Math.floor(Math.random() * 114)
+  return [s, 1 + Math.floor(Math.random() * COUNTS[s - 1])]
+}
+export function lessonFind(filter?: ScopeFilter): string {
+  if (filter?.mode !== 'lesson' || !filter.lesson) return ''
+  const f = lesson(filter.lesson)?.find ?? ''
+  return f && f !== 'any' ? f : ''
+}
 export const KINDS: { id: Kind; title: string; about: string }[] = [
   { id: 'kind', title: 'نوع الكلمة', about: 'اسم أو فعل أو حرف' },
   { id: 'case', title: 'الحالة', about: 'مرفوع أو منصوب أو مجرور أو مجزوم' },
@@ -18,6 +47,7 @@ const ROLES = ['فاعل', 'نائب فاعل', 'خبر المبتدأ', 'مفع
 const NAME: Record<string, string> = { 'خبر': 'خبر المبتدأ', 'مجرور': 'اسم مجرور', 'صفة': 'نعت', 'المفعول لأجله': 'مفعول لأجله', 'بيان': 'عطف بيان' }
 export const roleName = (s: Seg): string => (s.khabar ? 'مبتدأ' : NAME[s.rel] ?? s.rel)
 export const strip = (t: string): string => t.replace(/[\u06d6-\u06dc\u06de\u06e9]/g, '')
+export const particleNorm = (t: string): string => plain(t)
 /** يبني سؤالًا من مقطع، أو لا شيء إن كان المقطع لا يصلح لهذا النوع أو إعرابه غير مؤكد */
 export function build(kind: Kind, sura: Sura, s: number, v: number, w: number, i: number): Question | null {
   const words = sura[v - 1], word = words?.[w - 1], raw = word?.segs[i]
@@ -48,11 +78,31 @@ export function build(kind: Kind, sura: Sura, s: number, v: number, w: number, i
   const parts = [roleName(g), CASE[g.kase as 'r'], `وعلامة ${of}ه`, SIGNS[g.sign]]
   return { ...base, type: 'order', text: `رتّب إعراب ${t}`, options: shuffle(parts), right: 0, order: parts, why: `${parts[0]}، ${parts.slice(1).join(' ')}.` }
 }
-export async function make(kinds: Kind[], scope: number, count: number): Promise<Question[]> {
-  const out: Question[] = [], seen = new Set<string>()
-  for (let n = 0; n < count * 60 && out.length < count; n++) {
-    const s = scope || 78 + Math.floor(Math.random() * 37), sura = await getSura(s)
-    const v = 1 + Math.floor(Math.random() * sura.length), words = sura[v - 1]
+export async function make(kinds: Kind[], scope: number, count: number, filter?: ScopeFilter): Promise<Question[]> {
+  const out: Question[] = [], seen = new Set<string>(), find = lessonFind(filter)
+  if (find) {
+    const suras = shuffle(Array.from({ length: 114 }, (_, i) => i + 1))
+    for (const s of suras) {
+      if (out.length >= count) break
+      const sura = await getSura(s), vs = shuffle(Array.from({ length: sura.length }, (_, i) => i + 1))
+      let perSura = 0
+      for (const v of vs) {
+        if (out.length >= count || perSura >= 2) break
+        const words = sura[v - 1]; if (words.length < 2) continue
+        for (let wi = 0; wi < words.length; wi++) {
+          const id = `${s}:${v}:${wi + 1}`; if (seen.has(id)) continue
+          const i = words[wi].segs.findIndex((g, idx) => matches(find, fixed(g, `${id}:${idx}`)))
+          if (i < 0) continue
+          const order = kinds.map((_, k) => kinds[(out.length + k) % kinds.length])
+          const x = order.map(k => build(k, sura, s, v, wi + 1, i)).find(Boolean)
+          if (x) { seen.add(id); out.push(x); perSura++; break }
+        }
+      }
+    }
+    return out
+  }
+  for (let n = 0; n < count * 80 && out.length < count; n++) {
+    const [s, v] = pickInScope(scope, filter), sura = await getSura(s), words = sura[v - 1]
     if (words.length < 2 && sura.length > 6) continue
     const w = 1 + Math.floor(Math.random() * words.length), i = Math.floor(Math.random() * words[w - 1].segs.length)
     const kind = kinds[out.length % kinds.length], id = `${s}:${v}:${w}`

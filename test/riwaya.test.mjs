@@ -31,6 +31,8 @@ test('ورش: يُختار من المصحف، ولا يظهر عليه إعرا
   a.btn('اقرأ من هنا', panel).click(); const el = await a.until(() => a.w.__audios[0]); await a.until(() => a.played.length >= 2); assert.ok(a.played.every(u => u === 'https://cdn.mp3quran.net/audio/mahmoud-husary/r3/002.mp3'))
   el.dispatchEvent(new a.w.Event('loadedmetadata')); assert.equal(el.currentTime, 253); assert.equal(el.muted, false); await a.until(() => page().querySelector('.run.now[data-v="253"]')); assert.match(a.$('.player').textContent, /الحصري/)
   el.currentTime = 254.1; el.dispatchEvent(new a.w.Event('timeupdate')); await a.until(() => page().querySelector('.run.now[data-v="254"]'))
+  // قفزة تتجاوز ٣ ثوانٍ (كما عند نوم الهاتف): يجب أن يستمر التتبع إلى الآية الموافقة
+  el.currentTime = 258.5; el.dispatchEvent(new a.w.Event('timeupdate')); await a.until(() => page().querySelector('.run.now[data-v="258"]'))
   // آخر السورة ينتقل إلى ملف السورة التالية، ولا توقيت لها هنا فلا تُعلَّم آية
   el.end(); await a.until(() => a.played.at(-1).endsWith('/003.mp3')); await a.until(() => !a.$('.run.now')); a.btn('أغلق المشغّل').click()
   await pause(500); await a.go('home', '.hero'); await a.go('mushaf', '.leaf .run'); assert.match(page().textContent, /رواية ورش/)

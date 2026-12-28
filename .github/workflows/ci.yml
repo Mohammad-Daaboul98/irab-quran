@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: yarn install --frozen-lockfile
+      - uses: actions/cache@v4
+        with:
+          path: |
+            public/irab.json
+            public/tafsir.json
+            public/pages.json
+            public/r
+            public/logo.svg
+            public/logo-*.png
+          key: data-${{ hashFiles('scripts/*', 'src/logo.svg', 'src/data.ts') }}
+      - run: yarn prepare:data
+      - run: npx tsc --noEmit
+      - run: yarn test:unit
+      - run: yarn build && yarn build:single
+      - run: yarn test

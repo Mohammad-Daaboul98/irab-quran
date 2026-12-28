@@ -1,41 +1,59 @@
 import { ArrowLeft, Check, Minus, RotateCcw, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { playVerse, tone } from './audio.ts'
-import { Button, Heading, LinkButton, Listen, Page, PickRow, Group, Skeleton } from './components.tsx'
-import { ar, getSura, SURAS } from './data.ts'
+import { Button, Group, Heading, LinkButton, Listen, Page, Segmented, Skeleton } from './components.tsx'
+import { ar, getSura } from './data.ts'
 import { grade } from './db.ts'
 import { check, choices, LABEL, makeExam, mark, reviewKeys, slotsFor, type Checked, type Item, type Slot } from './exam.ts'
+import { ScopePicker, TOPIC_LESSONS } from './learn.tsx'
 import { lesson } from './lessons.ts'
 import { openWord, Verse, verseName } from './mushaf.tsx'
 import { refresh, useSetting } from './query.ts'
+import type { ScopeFilter } from './quiz.ts'
 import { cn, count } from './ui.ts'
-export interface Past { at: number; mark: number }
+export interface Past { at: number; mark: number; missed?: string[] }
 const num = (n: number): string => ar(n).replace('.', '٫')
 type Answers = Partial<Record<Slot, string>>
 interface Done { x: Item; parts: Checked[] }
 
 export function Exam() {
-  const [scope, setScope] = useSetting('scope', 0), [past, setPast] = useSetting<Past[]>('exams', []), [items, run] = useState<Item[] | 'wait' | null>(null), [done, add] = useState<Done[]>([])
-  const begin = async (): Promise<void> => { add([]); run('wait'); run(await makeExam(scope)); scrollTo(0, 0) }
+  const [scope, setScope] = useSetting('scope', 0), [mode, setMode] = useSetting<ScopeFilter['mode']>('scopeMode', 'sura'), [juz, setJuz] = useSetting('scopeJuz', 30), [topic, setTopic] = useSetting('scopeLesson', TOPIC_LESSONS[0]?.id ?? 'fail')
+  const [len, setLen] = useSetting('examLen', 5), [past, setPast] = useSetting<Past[]>('exams', []), [items, run] = useState<Item[] | 'wait' | null>(null), [done, add] = useState<Done[]>([])
+  const filter: ScopeFilter = { mode, sura: scope, juz, lesson: topic }
+  const begin = async (): Promise<void> => { add([]); run('wait'); run(await makeExam(scope, len, filter)); scrollTo(0, 0) }
   if (items === 'wait') return <Page title="امتحان الإعراب" up="quiz"><Skeleton /></Page>
   if (items?.length) {
-    const next = (d: Done): void => { const all = [...done, d]; add(all); scrollTo(0, 0); if (all.length === items.length) setPast([...past, { at: Date.now(), mark: mark(all.flatMap(q => q.parts)) }].slice(-60)) }
+    const next = (d: Done): void => {
+      const all = [...done, d]; add(all); scrollTo(0, 0)
+      if (all.length === items.length) {
+        const flat = all.flatMap(q => q.parts), missed = flat.filter(p => p.verdict === 'wrong').map(p => p.lesson).filter(Boolean)
+        setPast([...past, { at: Date.now(), mark: mark(flat), ...(missed.length && { missed }) }].slice(-60))
+      }
+    }
     return <Page title="امتحان الإعراب" up="quiz">{done.length < items.length ? <Question key={items[done.length].key} x={items[done.length]} n={done.length} total={items.length} onNext={next} /> : <Result done={done} again={() => void begin()} />}</Page>
   }
   return <Page title="امتحان الإعراب" up="quiz">
-    <section className="night lines rounded-[2rem] p-6"><h2 className="text-[1.5rem] leading-snug font-semibold">أعرب خمس كلمات بنفسك</h2><p className="mt-2 text-muted-foreground">حدّد نوع كل كلمة وموقعها وحالتها وعلامتها. يصحّح لك التطبيق كل جزء وحده، ثم يعطيك علامة من ١٠.</p>
+    <section className="night lines rounded-[2rem] p-6"><h2 className="text-[1.5rem] leading-snug font-semibold">أعرب {count(len, 'كلمة واحدة', 'كلمتين', 'كلمات', 'كلمة')} بنفسك</h2><p className="mt-2 text-muted-foreground">حدّد نوع كل كلمة وموقعها وحالتها وعلامتها. يصحّح لك التطبيق كل جزء وحده، ثم يعطيك علامة من ١٠.</p>
       <Button look="main" className="mt-5 w-full" onClick={() => void begin()}>ابدأ الامتحان</Button></section>
-    {items && <p className="mt-4">لا توجد كلمات تكفي في هذه السورة. اختر سورة أطول.</p>}
-    <Group className="mt-4"><PickRow label="من أين الآيات؟" value={String(scope)} find="ابحث عن سورة" options={[{ value: '0', label: 'قصار السور (جزء عمّ)' }, ...SURAS.map((x, i) => ({ value: String(i + 1), label: `سورة ${x}` }))]} onChange={v => setScope(+v)} /></Group>
+    {items && <p className="mt-4">لا توجد كلمات تكفي في هذا النطاق. اختر سورة أطول أو نطاقًا أوسع.</p>}
+    <Group className="mt-4">
+      <div className="px-3 pt-3"><Segmented label="عدد كلمات الامتحان" value={len} options={[[5, '٥ كلمات'], [10, '١٠ كلمات'], [15, '١٥ كلمة']]} onChange={setLen} /></div>
+      <ScopePicker mode={mode} setMode={setMode} scope={scope} setScope={setScope} juz={juz} setJuz={setJuz} topic={topic} setTopic={setTopic} />
+    </Group>
     {past.length > 0 && <Marks past={past} />}
     <p className="mt-5 px-2 text-[.95rem] text-muted-foreground">الكلمات التي إعرابها غير مؤكد في المصدر لا تدخل الامتحان. وحين تختلف كتب الإعراب بين موقعين متقاربين، كالنعت والبدل، لا يُحسب عليك الجزء.</p>
   </Page>
 }
-/** آخر العلامات، والأحدث في جهة النهاية */
+/** آخر العلامات، والأحدث في جهة النهاية، مع أكثر الدروس حاجة للمراجعة */
 function Marks({ past }: { past: Past[] }) {
   const last = past.slice(-10), best = Math.max(...past.map(p => p.mark))
+  const tally = new Map<string, number>()
+  for (const p of past) for (const id of p.missed ?? []) tally.set(id, (tally.get(id) ?? 0) + 1)
+  const weak = [...tally.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([id, n]) => ({ l: lesson(id), n })).filter((x): x is { l: NonNullable<ReturnType<typeof lesson>>; n: number } => !!x.l)
   return <><Heading>علاماتك</Heading><div className="marks rounded-3xl bg-card p-5"><div className="flex justify-between"><p>آخر علامة <b className="text-[1.3rem]">{num(past.at(-1)!.mark)}</b></p><p>أعلى علامة <b className="text-[1.3rem]">{num(best)}</b></p></div>
-    <ol className="mt-4 flex items-end gap-2">{last.map(p => <li key={p.at} className="flex flex-1 flex-col items-center gap-1 text-[.85rem]"><span>{num(p.mark)}</span><span className="w-full max-w-9 rounded-t-lg bg-gold" style={{ height: `${Math.max(p.mark * 0.55, 0.25)}rem` }} aria-hidden /></li>)}</ol></div></>
+    <ol className="mt-4 flex items-end gap-2">{last.map(p => <li key={p.at} className="flex flex-1 flex-col items-center gap-1 text-[.85rem]"><span>{num(p.mark)}</span><span className="w-full max-w-9 rounded-t-lg bg-gold" style={{ height: `${Math.max(p.mark * 0.55, 0.25)}rem` }} aria-hidden /></li>)}</ol>
+    {weak.length > 0 && <div className="mt-5 border-t border-border pt-4"><p className="mb-2.5 text-[.95rem] font-semibold text-muted-foreground">أكثر ما يحتاج مراجعة</p><div className="flex flex-wrap gap-2">{weak.map(({ l, n }) => <LinkButton key={l.id} size="sm" href={`#l-${l.id}`}>{l.title} ({ar(n)})</LinkButton>)}</div></div>}
+  </div></>
 }
 const Icon = ({ v }: { v: Checked['verdict'] }) => (v === 'right' ? <Check className="size-6 text-good" aria-label="صحيح" /> : v === 'near' ? <Minus className="size-6 text-gold" aria-label="لم يُحسب" /> : <X className="size-6 text-destructive" aria-label="خطأ" />)
 function Question({ x, n, total, onNext }: { x: Item; n: number; total: number; onNext: (d: Done) => void }) {

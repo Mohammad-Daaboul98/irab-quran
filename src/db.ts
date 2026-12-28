@@ -72,3 +72,17 @@ export async function grade(key: string, ok: boolean, now = Date.now()): Promise
   if (box >= GAPS.length) await del('review', key); else await put('review', { id: key, box, due: now + GAPS[box] * DAY })
 }
 export async function due(now = Date.now()): Promise<Review[]> { return (await all('review')).filter(r => r.due <= now).sort((a, b) => a.due - b.due) }
+export async function dropReviewPrefix(prefix: string): Promise<number> {
+  const hits = (await all('review')).filter(r => r.id.startsWith(prefix))
+  for (const r of hits) await del('review', r.id)
+  return hits.length
+}
+export async function reviewStats(now = Date.now()): Promise<{ total: number; due: number; boxes: number[] }> {
+  const rows = await all('review'), boxes = GAPS.map(() => 0); let waiting = 0
+  for (const r of rows) {
+    if (r.due <= now) waiting++
+    const b = Math.min(Math.max(0, Math.floor(r.box)), boxes.length - 1)
+    boxes[b]++
+  }
+  return { total: rows.length, due: waiting, boxes }
+}
