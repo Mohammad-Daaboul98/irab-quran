@@ -43,6 +43,7 @@
   button, a { cursor: pointer; touch-action: manipulation } b { font-weight: 600 }
   :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px }
   ::selection { background: var(--gold); color: var(--background) }
+  @media (pointer: coarse) { html, body { touch-action: pan-x pan-y } }
 }
 /* الزجاج للأشرطة والأزرار العائمة واللوح فقط. الآيات دائمًا على سطح سادة */
 .glass, .glass-thick, .sheet { background: var(--glass); -webkit-backdrop-filter: blur(22px) saturate(1.85); backdrop-filter: blur(22px) saturate(1.85); box-shadow: inset 0 1px 0 var(--edge), inset 0 -1px 0 var(--rim), inset 0 0 0 .5px var(--rim), 0 10px 30px -8px var(--drop) }
