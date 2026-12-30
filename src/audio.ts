@@ -4,8 +4,8 @@ import { qc, setSetting } from './query.ts'
 import { createStore, toast } from './ui.ts'
 import { hush, initVoice, primeVoice, speak, wordParts } from './voice.ts'
 /** التلاوات تأتي من الإنترنت من Quran Foundation. لا يُحفظ منها شيء على الجهاز إلا سورة طلب المستخدم حفظها */
-/** id رقم القارئ في Quran Foundation. plain: قارئ ليس في واجهتها، فلا مواضع كلمات لتلاوته ولا يتلوّن مكان القراءة داخل الآية */
-export interface Reciter { id: number; name: string; base: string; plain?: boolean }
+/** id رقم القارئ في Quran Foundation. plain: بلا مواضع كلمات لتلاوته فلا يتلوّن مكان القراءة داخل الآية. read: رقم القارئ في توقيت الآيات عند MP3Quran لمن تُحفظ تلاوته ملفًا واحدًا لكل سورة */
+export interface Reciter { id: number; name: string; base: string; plain?: boolean; read?: number }
 const Q = 'https://verses.quran.com/', M = 'https://mirrors.quranicaudio.com/everyayah/'
 export const RECITERS: Reciter[] = [
   { id: 6, name: 'محمود خليل الحصري', base: `${M}Husary_64kbps/` },
@@ -20,6 +20,7 @@ export const RECITERS: Reciter[] = [
   { id: 10, name: 'سعود الشريم', base: `${Q}Shuraym/mp3/` },
   { id: 4, name: 'أبو بكر الشاطري', base: `${Q}Shatri/mp3/` },
   { id: 5, name: 'هاني الرفاعي', base: `${Q}Rifai/mp3/` },
+  { id: 1002, name: 'وديع اليمني', base: 'https://cdn.mp3quran.net/audio/wadee-yamani/r1/', plain: true, read: 219 },
 ]
 const p3 = (n: number): string => String(n).padStart(3, '0')
 export const verseUrl = (r: Reciter, s: number, v: number): string => `${r.base}${p3(s)}${p3(v)}.mp3`
@@ -90,7 +91,23 @@ if (typeof document !== 'undefined') {
 /** ما تعرضه الأزرار والمشغّل */
 export interface Playing { key: string; track: Track | null; on: boolean; repeat: boolean; repeatCount: number; range: { s: number; from: number; to: number } | null; sleepUntil: number; sleepSura: boolean; rate: number; prev: boolean; next: boolean; reciter: Reciter; guest: string }
 export const progress = createStore<{ cur: number; dur: number }>({ cur: 0, dur: 0 })
-const syncProg = (): void => { if (el) progress.set({ cur: el.currentTime || 0, dur: Number.isFinite(el.duration) ? el.duration : 0 }) }
+const isSoloCut = (i: number): boolean => {
+  const t = list[i]; if (!t?.cut) return false
+  const prev = list[i - 1], next = list[i + 1]
+  return !(prev?.url === t.url && prev.cut) && !(next?.url === t.url && next.cut)
+}
+const syncProg = (): void => {
+  if (!el) return
+  const t = list[at]
+  if (isSoloCut(at) && t?.cut) {
+    const start = t.cut[0] / 1000
+    const end = Number.isFinite(t.cut[1]) ? t.cut[1] / 1000 : (Number.isFinite(el.duration) ? el.duration : 0)
+    const dur = Math.max(0, end - start)
+    progress.set({ cur: Math.max(0, Math.min(dur, (el.currentTime || 0) - start)), dur })
+    return
+  }
+  progress.set({ cur: el.currentTime || 0, dur: Number.isFinite(el.duration) ? el.duration : 0 })
+}
 const irabMode = (): boolean => key.startsWith('i')
 /** موضع المقطع التالي أو السابق. في سماع الإعراب ننتقل كلمة كلمة لا جملة جملة */
 function near(d: number): number {
@@ -124,12 +141,27 @@ function cross(fromSeek = false): void {
   syncProg()
   const t = list[at]; if (!t?.cut || !el || (!fromSeek && el.seeking)) return
   const ms = el.currentTime * 1000
-  if (!fromSeek && repeat && !el.paused && ms >= t.cut[1]) {
-    if (repeatCount === 0 || repeatLeft > 1) { if (repeatCount > 0) repeatLeft--; el.currentTime = t.cut[0] / 1000; return }
-    repeatLeft = repeatCount
+  const sameFileNext = list[at + 1]?.url === t.url && !!list[at + 1]?.cut
+  if (!fromSeek && !el.paused && ms >= t.cut[1]) {
+    if (repeat && !range) {
+      if (repeatCount === 0 || repeatLeft > 1) { if (repeatCount > 0) repeatLeft--; el.currentTime = t.cut[0] / 1000; return }
+      repeatLeft = repeatCount
+    } else if (range && at === list.length - 1) {
+      if (repeatCount === 0 || repeatLeft > 1) { if (repeatCount > 0) repeatLeft--; at = 0; el.currentTime = (list[0].cut?.[0] ?? 0) / 1000; mark(list[0], 0); return }
+      stop(); return
+    }
+    if (!sameFileNext) {
+      if (at + 1 < list.length) void load(at + 1)
+      else nextSura()
+      return
+    }
   }
+  let lo = at, hi = at
+  while (lo > 0 && list[lo - 1].url === t.url && list[lo - 1].cut) lo--
+  while (hi + 1 < list.length && list[hi + 1].url === t.url && list[hi + 1].cut) hi++
+  if (hi === lo) return
   const indices: number[] = [], cuts: [number, number][] = []
-  for (let i = 0; i < list.length; i++) if (list[i].url === t.url && list[i].cut) { indices.push(i); cuts.push(list[i].cut!) }
+  for (let i = lo; i <= hi; i++) { indices.push(i); cuts.push(list[i].cut!) }
   const hit = findCutTrack(cuts, ms)
   if (hit >= 0) { const idx = indices[hit]; if (idx !== at) { at = idx; mark(list[idx], idx) } }
 }
@@ -147,7 +179,7 @@ function sound(): HTMLAudioElement {
       if (repeatCount === 0 || repeatLeft > 1) { if (repeatCount > 0) repeatLeft--; void load(at); return }
       repeatLeft = repeatCount
     }
-    if (at + 1 < list.length && !cur?.cut) { void load(at + 1); return }
+    if (at + 1 < list.length && !(cur?.cut && list[at + 1]?.url === cur.url && list[at + 1]?.cut)) { void load(at + 1); return }
     if (range) {
       if (repeatCount === 0 || repeatLeft > 1) { if (repeatCount > 0) repeatLeft--; void load(0); return }
       stop(); return
@@ -184,7 +216,7 @@ function mark(t: Track, i: number): void {
   const old = document.querySelector('.playing')
   said = ''; clearMarks('say')
   if (t.w) say(t, t.w, t.w)
-  const box = guest || t.basmala || (t.w && !key.startsWith('is')) ? null : document.querySelector(`.reader[data-s="${t.s}"] #v${t.v}`)
+  const box = guest || t.basmala || t.whole || (t.w && !key.startsWith('is')) ? null : document.querySelector(`.reader[data-s="${t.s}"] #v${t.v}`)
   if (box !== old) clearMarks('playing')
   if (box && box !== old) { box.classList.add('playing'); if (list.length > 1 && !document.querySelector('.sheet')) box.scrollIntoView({ block: 'center', behavior: smooth() }) }
   changed(); if (!t.text || !i) describe(t)
@@ -203,7 +235,6 @@ async function load(i: number): Promise<void> {
     })
     return
   }
-  a.muted = false
   if (t.cut || t.whole) {
     let src = t.url
     if (guestUrl !== t.url) {
@@ -213,13 +244,17 @@ async function load(i: number): Promise<void> {
       guestUrl = t.url
     } else if (blob) src = blob
     a.onerror = () => { if (me === turn) broken() }
-    if (a.src !== src || a.error) a.src = src
-    const seek = (): void => { if (me === turn) { a.currentTime = (t.cut?.[0] ?? 0) / 1000; syncProg() } }
-    if (a.readyState) seek(); else a.addEventListener('loadedmetadata', seek, { once: true })
+    const srcChanged = a.src !== src || !!a.error
+    if (srcChanged) a.src = src
+    const needMeta = !a.readyState || srcChanged
+    a.muted = !!(t.cut && t.cut[0] > 0 && needMeta)
+    const seek = (): void => { if (me === turn) { a.currentTime = (t.cut?.[0] ?? 0) / 1000; a.muted = false; syncProg() } }
+    if (!needMeta) seek(); else a.addEventListener('loadedmetadata', seek, { once: true })
     a.defaultPlaybackRate = rate; a.playbackRate = rate; mark(t, i)
     try { await a.play() } catch (e) { if (me === turn && (e as Error).name === 'NotAllowedError') changed(); else if (me === turn && (e as Error).name !== 'AbortError') broken() }
     return
   }
+  a.muted = false
   guestUrl = ''
   let src = t.url
   if (!t.w) { const hit = await cached(t.url); if (me !== turn) return; if (hit) src = URL.createObjectURL(hit) }
@@ -257,14 +292,65 @@ export const toggle = (): void => {
 export const jump = (d: number): void => { const n = near(d); if (n >= 0) void load(n); else if (d > 0) nextSura() }
 export const seekTo = (sec: number): void => {
   if (!el || !Number.isFinite(el.duration) || el.duration <= 0) return
-  el.currentTime = Math.min(Math.max(0, sec), el.duration)
+  const t = list[at]
+  if (isSoloCut(at) && t?.cut) {
+    const start = t.cut[0] / 1000
+    const end = Number.isFinite(t.cut[1]) ? t.cut[1] / 1000 : el.duration
+    const dur = Math.max(0, end - start)
+    el.currentTime = start + Math.min(Math.max(0, sec), dur)
+  } else {
+    el.currentTime = Math.min(Math.max(0, sec), el.duration)
+  }
   syncProg(); cross(true)
 }
-export const playVerse = (s: number, v: number): void => play([{ url: verseUrl(reciter, s, v), s, v }], `v${s}:${v}`)
-export const playFrom = (s: number, v: number): void => play(verseTracks(reciter, s, v, COUNTS[s - 1]), `s${s}:${v}`)
+const timedFromTracks = (u: string, s: number, v: number, t?: SuraTiming): Track[] => {
+  const total = COUNTS[s - 1]
+  return t ? Array.from({ length: total - v + 1 }, (_, i) => v + i).map(x => ({ url: u, s, v: x, cut: [x === 1 && v === 1 ? 0 : t.starts[x - 1], x < total ? t.starts[x] : Infinity] })) : [{ url: u, s, v: 1, whole: true }]
+}
+interface TimedOpts { from?: number; range?: { s: number; from: number; to: number }; next?: () => void }
+async function loadTimedHafs(me: number, r: Reciter, s: number, id: string, build: (u: string, t?: SuraTiming) => Track[], opts?: TimedOpts): Promise<void> {
+  const u = guestAudioUrl(r.base, s), total = COUNTS[s - 1]
+  const t = await qc.fetchQuery({ queryKey: ['starts', r.read, s], queryFn: () => suraTimings(r.read!, s, total) }).catch(() => undefined)
+  if (turn !== me) return
+  if (!t && (opts?.from ?? 1) > 1 && navigator.onLine !== false && !id.startsWith('i')) toast('لا توقيت لآيات هذه السورة مع هذا القارئ، فتسمعها من أولها.')
+  list = build(u, t)
+  if (!opts?.range) { repeat = false; repeatLeft = 0; range = null }
+  missed = -9; deaf = false; timing = null; more = opts?.next ?? null
+  void load(0)
+}
+function playTimedHafs(s: number, id: string, build: (u: string, t?: SuraTiming) => Track[], opts?: TimedOpts): void {
+  const a = sound(), r = reciter, u = guestAudioUrl(r.base, s); stop(); const me = turn
+  // iPhone لا يسمح بالصوت إلا داخل الضغطة نفسها، فنبدأ الملف صامتًا ثم ننتقل إلى الآية حين يصل توقيتها
+  a.muted = true; a.src = u; void a.play().catch(() => undefined)
+  key = id
+  if (opts?.range) { range = opts.range; repeat = true; repeatLeft = repeatCount }
+  changed()
+  void loadTimedHafs(me, r, s, id, build, opts)
+}
+function continueTimedHafs(r: Reciter, s: number): void {
+  if (turn === 0 || reciter.id !== r.id || !r.read) return
+  const id = `p${s}:1`, me = ++turn
+  key = id; changed()
+  void loadTimedHafs(me, r, s, id, (u, t) => timedFromTracks(u, s, 1, t), { next: s < 114 ? () => continueTimedHafs(r, s + 1) : undefined })
+}
+export const playVerse = (s: number, v: number): void => {
+  if (reciter.read) {
+    playTimedHafs(s, `v${s}:${v}`, (u, t) => t ? [{ url: u, s, v, cut: [t.starts[v - 1], v < COUNTS[s - 1] ? t.ends[v - 1] : Infinity] }] : [{ url: u, s, v: 1, whole: true }], { from: v })
+    return
+  }
+  play([{ url: verseUrl(reciter, s, v), s, v }], `v${s}:${v}`)
+}
+export const playFrom = (s: number, v: number): void => {
+  if (reciter.read) { playTimedHafs(s, `s${s}:${v}`, (u, t) => timedFromTracks(u, s, v, t), { from: v }); return }
+  play(verseTracks(reciter, s, v, COUNTS[s - 1]), `s${s}:${v}`)
+}
 export function playRange(s: number, from: number, to: number): void {
   const max = COUNTS[s - 1] ?? 1
   const a = Math.max(1, Math.min(from, max)), b = Math.max(a, Math.min(to, max))
+  if (reciter.read) {
+    playTimedHafs(s, `s${s}:${a}`, (u, t) => t ? Array.from({ length: b - a + 1 }, (_, i) => a + i).map(x => ({ url: u, s, v: x, cut: [x === 1 && a === 1 ? 0 : t.starts[x - 1], x < b ? t.starts[x] : (b < max ? t.ends[b - 1] : Infinity)] })) : [{ url: u, s, v: 1, whole: true }], { from: a, range: { s, from: a, to: b } })
+    return
+  }
   play(verseTracks(reciter, s, a, b), `s${s}:${a}`)
   range = { s, from: a, to: b }; repeat = true; repeatLeft = repeatCount; changed()
 }
@@ -277,20 +363,30 @@ function continueHafs(s: number, v = 1): void {
   changed()
 }
 export const playOn = (s: number, v: number): void => {
+  if (reciter.read) {
+    const r = reciter
+    playTimedHafs(s, `p${s}:${v}`, (u, t) => timedFromTracks(u, s, v, t), { from: v, next: s < 114 ? () => continueTimedHafs(r, s + 1) : undefined })
+    return
+  }
   play(verseTracks(reciter, s, v, COUNTS[s - 1]), `p${s}:${v}`)
   more = s < 114 ? () => continueHafs(s + 1, 1) : null
   changed()
 }
-/** بداية كل آية داخل ملف السورة. لا نقبل توقيتًا لا يطابق عدد آيات السورة في هذه الرواية */
+/** بداية كل آية ونهايتها داخل ملف السورة. لا نقبل توقيتًا لا يطابق عدد آيات السورة في هذه الرواية */
 const timingCacheKey = (read: number, s: number): string => `https://www.mp3quran.net/api/v3/ayat_timing?surah=${s}&read=${read}`
-async function suraStarts(read: number, s: number, count: number): Promise<number[]> {
-  const q = `surah=${s}&read=${read}`, get = async (u: string): Promise<{ ayah: number; start_time: number }[]> => { const r = await fetch(u); if (!r.ok) throw new Error(String(r.status)); return r.json() }
+interface SuraTiming { starts: number[]; ends: number[] }
+async function suraTimings(read: number, s: number, count: number): Promise<SuraTiming> {
+  const q = `surah=${s}&read=${read}`, get = async (u: string): Promise<{ ayah: number; start_time: number; end_time?: number }[]> => { const r = await fetch(u); if (!r.ok) throw new Error(String(r.status)); return r.json() }
   const cachedTiming = await cachedJson(timingCacheKey(read, s))
-  const all = cachedTiming ?? await get(timingCacheKey(read, s)).catch(() => get(`./timing?${q}`)), out: number[] = []
-  for (const x of all) if (x.ayah > 0) out[x.ayah - 1] = x.start_time
-  out[0] ??= 0
-  if (out.length !== count) throw new Error('count'); for (let i = 1; i < count; i++) if (!(out[i] > out[i - 1])) throw new Error('order')
-  return out
+  const all = cachedTiming ?? await get(timingCacheKey(read, s)).catch(() => get(`./timing?${q}`)), starts: number[] = [], ends: number[] = []
+  for (const x of all) if (x.ayah > 0) {
+    starts[x.ayah - 1] = x.start_time
+    if (typeof x.end_time === 'number' && x.end_time > x.start_time) ends[x.ayah - 1] = x.end_time
+  }
+  starts[0] ??= 0
+  if (starts.length !== count) throw new Error('count'); for (let i = 1; i < count; i++) if (!(starts[i] > starts[i - 1])) throw new Error('order')
+  for (let i = 0; i < count; i++) ends[i] ??= i + 1 < count ? starts[i + 1] : Infinity
+  return { starts, ends }
 }
 export interface Guest { r: string; id: string; name: string; base: string; read?: number }
 /** تلاوة رواية غير حفص، من آية إلى آخر القرآن. الأرقام أرقام الرواية نفسها */
@@ -300,7 +396,7 @@ export function playGuest(g: Guest, s: number, v: number, count: (s: number) => 
   a.muted = true; a.src = url; void a.play().catch(() => undefined)
   guest = { id: 0, name: g.name, base: g.base, r: g.r }; key = `p${s}:${v}@${g.r}`; changed()
   const sura = async (n: number, from: number): Promise<void> => {
-    const now = turn, u = `${g.base}${p3(n)}.mp3`, total = count(n), t = g.read ? await qc.fetchQuery({ queryKey: ['starts', g.read, n], queryFn: () => suraStarts(g.read!, n, total) }).catch(() => undefined) : undefined
+    const now = turn, u = `${g.base}${p3(n)}.mp3`, total = count(n), t = g.read ? (await qc.fetchQuery({ queryKey: ['starts', g.read, n], queryFn: () => suraTimings(g.read!, n, total) }).catch(() => undefined))?.starts : undefined
     if (turn !== now) return
     if (g.read && !t && from > 1) toast('لا توقيت لآيات هذه السورة مع هذا القارئ، فتسمعها من أولها.')
     list = t ? Array.from({ length: total - from + 1 }, (_, i) => from + i).map(x => ({ url: u, s: n, v: x, cut: [x === 1 ? 0 : t[x - 1], x < total ? t[x] : Infinity] })) : [{ url: u, s: n, v: 1, whole: true }]
@@ -314,6 +410,11 @@ export const playWords = (s: number, v: number, n: number): void => play(wordTra
 export function playIrab(sura: Sura, s: number, v: number, w = 0, rest = false): void {
   primeVoice()
   if (!rest) { play(w ? irabTracks(sura, s, v, w, w) : irabTracks(sura, s, v, 1, sura[v - 1].length), w ? `iw${s}:${v}:${w}` : `iv${s}:${v}`); return }
+  if (reciter.read) {
+    const total = COUNTS[s - 1]
+    playTimedHafs(s, `is${s}`, (u, t) => Array.from({ length: total - v + 1 }, (_, i) => v + i).flatMap(x => [{ url: u, s, v: x, head: true, ...(t ? { cut: [x === 1 && v === 1 ? 0 : t.starts[x - 1], x < total ? t.ends[x - 1] : Infinity] } : {}) }, ...irabTracks(sura, s, x, 1, sura[x - 1].length)]))
+    return
+  }
   play(verseTracks(reciter, s, v, COUNTS[s - 1]).flatMap(t => (t.basmala ? [{ ...t, head: true }] : [{ ...t, head: true }, ...irabTracks(sura, s, t.v, 1, sura[t.v - 1].length)])), `is${s}`)
 }
 export const setRepeat = (v: boolean): void => { repeat = v; if (!v) range = null; repeatLeft = repeatCount; changed() }
@@ -331,8 +432,32 @@ export function setSleep(mode: number | 'sura'): void {
 export function setReciter(id: number): void {
   reciter = RECITERS.find(r => r.id === id) ?? RECITERS[0]; setSetting('reciter', reciter.id)
   if (guest) { changed(); return }
-  if (irabMode()) { for (const t of list) if (!t.w) t.url = verseUrl(reciter, t.s, t.basmala ? 1 : t.v); if (list[0]?.basmala) list[0].url = verseUrl(reciter, 1, 1); timing = null; changed(); return }
-  if (list.length && !list[at].w) { const { s, v } = list[at], k = key; if (k.startsWith('s')) play(verseTracks(reciter, s, v, COUNTS[s - 1]), k); else if (k.startsWith('p')) playOn(s, v); else playVerse(s, v) } else changed()
+  if (irabMode()) {
+    const had = list
+    timing = null
+    if (reciter.read) {
+      const m = /^is(\d+)$/.exec(key)
+      for (const t of had) if (!t.w && !t.text) { t.url = guestAudioUrl(reciter.base, t.s); delete t.cut; delete t.whole }
+      if (m) {
+        const s = +m[1], read = reciter.read, total = COUNTS[s - 1], me = turn
+        void qc.fetchQuery({ queryKey: ['starts', read, s], queryFn: () => suraTimings(read, s, total) }).then(st => {
+          if (turn !== me || list !== had || reciter.read !== read) return
+          for (const t of had) if (!t.w && !t.text && t.s === s) t.cut = t.basmala ? [0, st.starts[0]] : [st.starts[t.v - 1], t.v < total ? st.ends[t.v - 1] : Infinity]
+        }, () => undefined)
+      }
+    } else {
+      for (const t of had) if (!t.w && !t.text) { delete t.cut; delete t.whole; t.url = verseUrl(reciter, t.s, t.basmala ? 1 : t.v) }
+      if (had[0]?.basmala) had[0].url = verseUrl(reciter, 1, 1)
+    }
+    changed(); return
+  }
+  if (list.length && !list[at].w) {
+    const { s, v } = list[at], k = key
+    if (range) playRange(range.s, range.from, range.to)
+    else if (k.startsWith('s')) playFrom(s, v)
+    else if (k.startsWith('p')) playOn(s, v)
+    else playVerse(s, v)
+  } else changed()
 }
 export const setRate = (v: number): void => { rate = v; if (el) { el.defaultPlaybackRate = v; el.playbackRate = v } changed() }
 function describe(t: Track): void {
@@ -349,11 +474,19 @@ async function cached(url: string): Promise<Blob | null> {
   if (!canSave()) return null
   try { const r = await (await caches.open(STORE)).match(url); return r ? await r.blob() : null } catch { return null }
 }
-async function cachedJson(url: string): Promise<{ ayah: number; start_time: number }[] | null> {
+async function cachedJson(url: string): Promise<{ ayah: number; start_time: number; end_time?: number }[] | null> {
   if (!canSave()) return null
-  try { const r = await (await caches.open(STORE)).match(url); return r ? (await r.json()) as { ayah: number; start_time: number }[] : null } catch { return null }
+  try { const r = await (await caches.open(STORE)).match(url); return r ? (await r.json()) as { ayah: number; start_time: number; end_time?: number }[] : null } catch { return null }
 }
-const suraUrls = (r: Reciter, s: number): string[] => [...new Set(verseTracks(r, s, 1, COUNTS[s - 1]).map(t => t.url))]
+async function cacheTiming(c: Cache, read: number, s: number): Promise<void> {
+  const tu = timingCacheKey(read, s)
+  const tr = await fetch(tu).catch(() => fetch(`./timing?surah=${s}&read=${read}`)).catch(() => null)
+  if (tr?.ok) {
+    const tb = await tr.blob()
+    if (tb.size) await c.put(tu, new Response(tb, { headers: { 'Content-Type': 'application/json', 'Content-Length': String(tb.size) } })).catch(() => undefined)
+  }
+}
+const suraUrls = (r: Reciter, s: number): string[] => (r.read ? [guestAudioUrl(r.base, s)] : [...new Set(verseTracks(r, s, 1, COUNTS[s - 1]).map(t => t.url))])
 export async function isSaved(r: Reciter, s: number): Promise<boolean> {
   if (!canSave()) return false
   try { const c = await caches.open(STORE), have = new Set((await c.keys()).map(k => k.url)); return suraUrls(r, s).every(u => have.has(u)) } catch { return false }
@@ -372,6 +505,7 @@ export async function saveSura(r: Reciter, s: number, tick: (done: number, total
   // ننتظر ما بدأ تنزيله حتى لو فشل ملف، فلا يضيع ما وصل
   const bad = (await Promise.allSettled([run(), run(), run(), run()])).find(x => x.status === 'rejected')
   if (bad) throw (bad as PromiseRejectedResult).reason
+  if (r.read && !stopped()) await cacheTiming(c, r.read, s)
 }
 async function entrySize(c: Cache, req: RequestInfo | URL): Promise<number> {
   const res = await c.match(req); if (!res) return 0
@@ -384,13 +518,19 @@ export async function savedList(): Promise<{ r: Reciter; s: number; n: number; m
   for (const k of await c.keys()) {
     const r = RECITERS.find(x => k.url.startsWith(x.base)); if (!r) continue
     const s = +k.url.slice(r.base.length, r.base.length + 3), id = `${r.id}:${s}`, sz = await entrySize(c, k)
-    const o = m.get(id) ?? { r, s, n: 0, mb: 0 }; o.n++; o.mb += sz / 1048576; m.set(id, o)
+    const o = m.get(id) ?? { r, s, n: 0, mb: 0 }; o.n = r.read ? COUNTS[s - 1] : o.n + 1; o.mb += sz / 1048576; m.set(id, o)
   }
   // ملف البسملة وحده (1:1) محفوظ مع سور أخرى، فلا يُعرض كسورة
-  return [...m.values()].filter(o => !(o.s === 1 && o.n < 7)).sort((a, b) => a.r.id - b.r.id || a.s - b.s)
+  return [...m.values()].filter(o => !(o.s === 1 && !o.r.read && o.n < 7)).sort((a, b) => a.r.id - b.r.id || a.s - b.s)
 }
 export async function dropSaved(r: Reciter, s: number): Promise<void> {
-  const c = await caches.open(STORE), keys = await c.keys()
+  const c = await caches.open(STORE)
+  if (r.read) {
+    await c.delete(guestAudioUrl(r.base, s))
+    await c.delete(timingCacheKey(r.read, s))
+    return
+  }
+  const keys = await c.keys()
   let s1Count = 0, otherSura = false
   for (const k of keys) {
     if (!k.url.startsWith(r.base)) continue
@@ -411,21 +551,14 @@ export async function saveGuestSura(g: Guest, s: number): Promise<void> {
   const x = await fetch(u); if (!x.ok) throw new Error(String(x.status))
   const b = await x.blob(); if (!b.size) throw new Error('empty')
   await c.put(u, new Response(b, { headers: { 'Content-Type': 'audio/mpeg', 'Content-Length': String(b.size) } }))
-  if (g.read) {
-    const tu = timingCacheKey(g.read, s)
-    const tr = await fetch(tu).catch(() => fetch(`./timing?surah=${s}&read=${g.read}`)).catch(() => null)
-    if (tr?.ok) {
-      const tb = await tr.blob()
-      if (tb.size) await c.put(tu, new Response(tb, { headers: { 'Content-Type': 'application/json', 'Content-Length': String(tb.size) } })).catch(() => undefined)
-    }
-  }
+  if (g.read) await cacheTiming(c, g.read, s)
 }
 export async function savedGuestList(): Promise<{ url: string; base: string; s: number; mb: number }[]> {
   if (!canSave()) return []
   const c = await caches.open(STORE), out: { url: string; base: string; s: number; mb: number }[] = []
   for (const k of await c.keys()) {
     const m = /^(https:\/\/cdn\.mp3quran\.net\/audio\/.+\/)(\d{3})\.mp3$/.exec(k.url)
-    if (!m) continue
+    if (!m || RECITERS.some(r => r.base === m[1])) continue
     out.push({ url: k.url, base: m[1], s: +m[2], mb: (await entrySize(c, k)) / 1048576 })
   }
   return out.sort((a, b) => a.base.localeCompare(b.base) || a.s - b.s)
