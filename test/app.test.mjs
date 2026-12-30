@@ -229,5 +229,33 @@ test('الرئيسية: أزرار التنقل بين كلمات آية الي�
   await a.until(() => /الدروس/.test(a.w.document.title))
   assert.deepEqual(a.errors, []); a.close()
 })
+test('المصحف: شريط حجم الخط الحي يبدّل الصفحة إلى التدفق المرن ويعيدها', async () => {
+  const a = await boot({ net: {} })
+  await a.go('a-2-255', '.run.sel')
+  const linesEl = a.$('.leaves > section[aria-hidden=false] .leaf-lines')
+  assert.ok(linesEl)
+  linesEl.style.fontSize = '22.24px'
+  linesEl.style.setProperty('--row', '46px')
+  a.btn('حجم خط القرآن').click()
+  const bar = await a.until(() => a.$('.size-bar'))
+  assert.ok(bar)
+  a.btn('تكبير خط القرآن', bar).click()
+  const flowEl = await a.until(() => a.$('.leaves > section[aria-hidden=false] .leaf-flow'))
+  assert.notEqual(flowEl, linesEl)
+  assert.equal(flowEl.style.fontSize, '')
+  assert.equal(flowEl.style.getPropertyValue('--row'), '')
+  a.btn('تكبير خط القرآن', bar).click()
+  await a.until(() => /١٢٠٪/.test(bar.textContent))
+  const run255 = await a.until(() => a.$('.leaves > section[aria-hidden=false] .leaf-flow .run[data-v="255"]'))
+  run255.click()
+  await a.until(() => a.$('.ayah-panel'))
+  assert.match(a.$('.ayah-panel').textContent, /البقرة ٢٥٥/)
+  a.btn('حجم خط القرآن').click()
+  const bar2 = await a.until(() => a.$('.size-bar'))
+  a.btn('إعادة الحجم الافتراضي', bar2).click()
+  await a.until(() => a.$('.leaves > section[aria-hidden=false] .leaf-lines'))
+  assert.deepEqual(a.errors, []); a.close()
+})
+
 
 

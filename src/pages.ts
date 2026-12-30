@@ -49,6 +49,25 @@ export function ayahTextIn(pack: Pack, s: number, v: number): string {
   }
   return parts.join(' ').trim()
 }
+export type FlowBlock = { kind: 'h'; s: number; text: string } | { kind: 'b'; text: string } | { kind: 'p'; runs: Run[] }
+/** يدمج الأسطر المتتالية في فقرات مرنة تلتف بعرض الشاشة عند تكبير الخط مع إبقاء كل آية قابلة للضغط */
+export function mergeFlow(lines: Line[]): FlowBlock[] {
+  const out: FlowBlock[] = []
+  for (const l of lines) {
+    if (l[0] === 'h') out.push({ kind: 'h', s: l[1], text: l[2].trim() })
+    else if (l[0] === 'b') out.push({ kind: 'b', text: l[1].trim() })
+    else {
+      let cur = out.at(-1)
+      if (cur?.kind !== 'p') { cur = { kind: 'p', runs: [] }; out.push(cur) }
+      for (const [s, v, t] of l[1]) {
+        const prev = cur.runs.at(-1)
+        if (prev && prev[0] === s && prev[1] === v) prev[2] = `${prev[2]} ${t}`
+        else cur.runs.push([s, v, t])
+      }
+    }
+  }
+  return out
+}
 
 /* ---------- الخطوط ---------- */
 export const TEXT_FONT = 'KFGQPC Hafs'

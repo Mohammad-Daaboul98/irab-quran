@@ -10,6 +10,7 @@ import { build, roleName, strip, fromLesson, JUZ_BOUNDS, pickInScope } from '../
 import { findRef, normRoot, formatRoot, highlightParts } from '../src/search.ts'
 import { count, parseHash } from '../src/ui.ts'
 import { findCutTrack, verseTracks, wordTracks, wordAt } from '../src/audio.ts'
+import { mergeFlow } from '../src/pages.ts'
 import { openDb, put, all, del, exportAll, importAll, grade, dropReviewPrefix, reviewStats } from '../src/db.ts'
 
 const IRAB_PACKED = JSON.parse(readFileSync(new URL('../public/irab.json', import.meta.url), 'utf8'))
@@ -197,4 +198,23 @@ test('irab: verseArcs extracts intra-verse links, deduplicates, normalizes label
   assert.equal(sa[2].label, 'مجرور')
   assert.deepEqual(verseArcs(synth, 1, 2, 3), [{ from: 3, to: 1, label: 'مجرور', kind: synth[2].segs[0].kase || 'h' }])
 })
+
+test('pages: mergeFlow trims headers and merges consecutive same-verse runs', () => {
+  const blocks = mergeFlow([
+    ['h', 1, '\t\tسُورَةُ الفَاتِحَةِ '],
+    ['b', ' بِسْمِ اللَّهِ '],
+    ['t', [[1, 1, 'قُلۡ'], [1, 2, 'ٱللَّهُ']]],
+    ['t', [[1, 2, 'ٱلصَّمَدُ'], [1, 3, 'لَمۡ يَلِدۡ']]],
+    ['h', 2, 'سُورَةُ الإِخۡلَاصِ'],
+    ['t', [[2, 1, 'أَحَدٌ']]],
+  ])
+  assert.deepEqual(blocks, [
+    { kind: 'h', s: 1, text: 'سُورَةُ الفَاتِحَةِ' },
+    { kind: 'b', text: 'بِسْمِ اللَّهِ' },
+    { kind: 'p', runs: [[1, 1, 'قُلۡ'], [1, 2, 'ٱللَّهُ ٱلصَّمَدُ'], [1, 3, 'لَمۡ يَلِدۡ']] },
+    { kind: 'h', s: 2, text: 'سُورَةُ الإِخۡلَاصِ' },
+    { kind: 'p', runs: [[2, 1, 'أَحَدٌ']] },
+  ])
+})
+
 

@@ -11,7 +11,11 @@
   if (matchMedia('(pointer: coarse)').matches || /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
     var vp = document.querySelector('meta[name="viewport"]');
     if (vp) vp.setAttribute('content', 'width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover');
-    document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
+    var noZoom = function (e) { e.preventDefault(); };
+    document.addEventListener('gesturestart', noZoom, { passive: false });
+    document.addEventListener('gesturechange', noZoom, { passive: false });
+    document.addEventListener('gestureend', noZoom, { passive: false });
+    document.addEventListener('touchmove', function (e) { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
   }
 </script>
 <meta name="theme-color" content="#eaf0ec" media="(prefers-color-scheme: light)">

@@ -1,12 +1,12 @@
-import { ArrowRight, BookMarked, BookOpenText, Bookmark, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Columns2, Copy, Download, Eye, EyeOff, Languages, ListOrdered, Maximize2, Mic, Minus, Pencil, Play, Plus, ScrollText, Search, StickyNote, Trash2, Type, X } from 'lucide-react'
+import { ArrowRight, BookMarked, BookOpenText, Bookmark, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Columns2, Copy, Download, Eye, EyeOff, Languages, ListOrdered, Maximize2, Mic, Pencil, Play, ScrollText, Search, StickyNote, Trash2, Type, X } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import { canSave, isGuestSaved, player, playGuest, playOn, saveGuestSura, stop } from './audio.ts'
-import { ask, Button, Group, LinkButton, Options, Page, pick, pickReciter, Row, SearchBox, Segmented, Skeleton, Switch, useStore } from './components.tsx'
+import { ask, Button, Group, LinkButton, Options, Page, pick, pickReciter, Row, SearchBox, Segmented, SizeBar, Skeleton, Switch, useStore } from './components.tsx'
 import { ar, digits, plain, SURAS } from './data.ts'
 import type { Mark } from './db.ts'
 import { noteFor, openVerse, verseName } from './mushaf.tsx'
-import { ayahTextIn, canKeep, countIn, firstOn, fontsFor, glyphFont, holds, JUZ, juzOf, keepAll, keptFonts, LAST, loadGlyph, loadText, pageOf, ready, surasOn, TEXT_FONT, textQuery, useGlyphs, type Leaf, type Line, type Pack } from './pages.ts'
+import { ayahTextIn, canKeep, countIn, firstOn, fontsFor, glyphFont, holds, JUZ, juzOf, keepAll, keptFonts, LAST, loadGlyph, loadText, mergeFlow, pageOf, ready, surasOn, TEXT_FONT, textQuery, useGlyphs, type Leaf, type Line, type Pack } from './pages.ts'
 import { erase, qc, setSetting, suraQuery, useSetting, useTable, write } from './query.ts'
 import { canRiwaya, familyOf, loadRiwaya, markId, markOf, MISSING, own, RIWAYAT, riwayaOf, useRiwaya, useRiwayaPack, type Riwaya, type Voice } from './riwaya.ts'
 import { Tafsir } from './tafsir.tsx'
@@ -39,13 +39,17 @@ const LineView = memo(function LineView({ line, face, r, f, sel, now, marked, fi
   })}</span></div>
 })
 const LeafView = memo(function LeafView({ p, r, glyphs, sel, now, marked, hifz, peeked, size }: { p: number; r: string; glyphs: Pack; sel: Ref | null; now: Ref | null; marked: Set<string>; hifz: boolean; peeked: Set<string>; size: number }) {
-  const leaf = glyphs.pages[p - 1], face = useFace(leaf, r), other = r !== 'hafs', text = useQuery({ ...textQuery, enabled: !other && face === 'text' }).data, box = useRef<HTMLDivElement>(null)
+  const leaf = glyphs.pages[p - 1], face = useFace(leaf, r), other = r !== 'hafs', reflow = size > 1
+  const text = useQuery({ ...textQuery, enabled: !other && (face === 'text' || reflow) }).data, box = useRef<HTMLDivElement>(null)
   const lines = other || face === 'glyph' ? leaf.l : face === 'text' ? text?.pages[p - 1].l : undefined, suras = surasOn(glyphs, p)
+  const flowLines = reflow ? (other ? leaf.l : text?.pages[p - 1].l) : undefined
   const firstTab = new Set<string>()
-  if (lines) for (const l of lines) if (l[0] === 't') for (const [s, v] of l[1]) firstTab.add(`${s}:${v}`)
+  const tabLines = reflow ? flowLines : lines
+  if (tabLines) for (const l of tabLines) if (l[0] === 't') for (const [s, v] of l[1]) firstTab.add(`${s}:${v}`)
+  useEffect(() => { if (!other && reflow) void loadText().catch(() => undefined) }, [other, reflow])
   // عرض السطر في المطبوع ثابت. نملأ عرض الشاشة به، ونقرّب كل سطر إلى الهامش كما في الورق
   useLayoutEffect(() => {
-    const el = box.current; if (!el || !lines) return
+    const el = box.current; if (reflow || !el || !lines) return
     const fit = (): void => {
       const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return
       const maxW = w / (p < 3 ? 14.2 : 16.5)
@@ -61,10 +65,25 @@ const LeafView = memo(function LeafView({ p, r, glyphs, sel, now, marked, hifz, 
     }
     fit(); if (!('ResizeObserver' in window)) return
     const o = new ResizeObserver(fit); o.observe(el); return () => o.disconnect()
-  }, [lines, face, p, size])
+  }, [lines, face, p, size, reflow])
+  const flowFont: React.CSSProperties = { fontFamily: other ? `'${familyOf(r)}'` : `'${TEXT_FONT}', 'Amiri Quran', serif` }
   return <article className="leaf" aria-label={`الصفحة ${ar(p)}`}>
     <header className="leaf-top"><span className="truncate">{suras.map(s => SURAS[s - 1]).join('، ')}</span>{hifz && <span className="shrink-0 rounded-full bg-gold/15 px-2.5 py-0.5 text-[.78rem] font-semibold text-gold">وضع التسميع</span>}{other && <span className="shrink-0 font-semibold text-gold">رواية {riwayaOf(r).short}</span>}<span className="shrink-0">الجزء {ar(juzOf(p))}</span></header>
-    <div ref={box} className={cn('leaf-lines', p < 3 && 'opening', hifz && 'hifz')} lang="ar">{lines ? lines.map((l, i) => <LineView key={i} line={l} face={face as 'glyph' | 'text'} r={r} f={leaf.f ?? 0} sel={sel} now={now} marked={marked} firstTab={firstTab} peeked={peeked} />) : leaf.l.map((_, i) => <div key={i} className="ml"><span className="ghost" /></div>)}</div>
+    {reflow ? (
+      <div key="flow" className={cn('leaf-flow', p < 3 && 'opening', hifz && 'hifz')} lang="ar" style={flowFont}>
+        {flowLines ? mergeFlow(flowLines).map((b, i) => {
+          if (b.kind === 'h') return <div key={i} className="flow-head"><span>{b.text}</span></div>
+          if (b.kind === 'b') return <p key={i} className="flow-b">{b.text}</p>
+          return <p key={i} className="flow-p">{b.runs.map(([s, v, t], j) => {
+            const k = `${s}:${v}`, isFirst = firstTab.has(k)
+            if (isFirst) firstTab.delete(k)
+            return <span key={`${k}:${j}`}><span role="button" tabIndex={isFirst ? 0 : -1} aria-label={verseName(s, v)} data-s={s} data-v={v} className={cn('run', marked.has(k) && 'marked', peeked.has(k) && 'peek', same(now, s, v) && 'now', same(sel, s, v) && 'sel')}>{t}</span>{j < b.runs.length - 1 ? ' ' : ''}</span>
+          })}</p>
+        }) : leaf.l.map((_, i) => <div key={i} className="ml my-2"><span className="ghost" /></div>)}
+      </div>
+    ) : (
+      <div key="lines" ref={box} className={cn('leaf-lines', p < 3 && 'opening', hifz && 'hifz')} lang="ar">{lines ? lines.map((l, i) => <LineView key={i} line={l} face={face as 'glyph' | 'text'} r={r} f={leaf.f ?? 0} sel={sel} now={now} marked={marked} firstTab={firstTab} peeked={peeked} />) : leaf.l.map((_, i) => <div key={i} className="ml"><span className="ghost" /></div>)}</div>
+    )}
   </article>
 })
 
@@ -137,37 +156,13 @@ function CompareSheet({ hafs }: { hafs: Ref }) {
 }
 const openCompare = (hafs: Ref): void => showSheet('مقارنة الروايات', <CompareSheet hafs={hafs} />)
 
-function FontSizeSheet({ readerHref }: { readerHref?: string }) {
-  const [size, setSize] = useSetting('size', 1)
-  const clamp = (n: number): number => Math.round(Math.min(1.6, Math.max(0.8, n)) * 10) / 10
-  return <div className="grid gap-4 pb-2">
-    <div className="flex items-center justify-between gap-3">
-      <Button look="soft" size="icon" icon={Minus} aria-label="تصغير خط القرآن" disabled={size <= 0.8} onClick={() => setSize(clamp(size - 0.1))} />
-      <b className="min-w-16 text-center text-[1.25rem]">{ar(Math.round(size * 100))}٪</b>
-      <Button look="soft" size="icon" icon={Plus} aria-label="تكبير خط القرآن" disabled={size >= 1.6} onClick={() => setSize(clamp(size + 0.1))} />
-    </div>
-    <div className="flex items-center gap-3 px-1">
-      <Type className="size-4 text-muted-foreground" aria-hidden />
-      <input type="range" min=".8" max="1.6" step=".1" value={size} aria-label="حجم خط القرآن" onChange={e => setSize(+e.target.value)} className="size-range flex-1" />
-      <Type className="size-7 text-muted-foreground" aria-hidden />
-    </div>
-    <div className="rounded-2xl bg-secondary/55 px-4 py-3 text-center ring-1 ring-border/70">
-      <p className="quran" lang="ar">بِسۡمِ ٱللَّهِ ٱلرَّحۡمَـٰنِ ٱلرَّحِيمِ</p>
-    </div>
-    {size > 1 && <p className="px-1 text-center text-[.92rem] leading-relaxed text-muted-foreground">صفحات المصحف تحافظ على ١٥ سطرًا في عرض الشاشة حتى لا تُقصّ الكلمات. لتكبير الخط أكثر مع التفاف السطور افتح وضع القراءة.</p>}
-    {readerHref && <Button look="main" size="wide" icon={BookOpenText} onClick={() => go(readerHref)}>افتح في وضع القراءة (خط مرن)</Button>}
-    {size !== 1 && <Button look="plain" size="sm" className="justify-self-center" onClick={() => setSize(1)}>إعادة الحجم الافتراضي (١٠٠٪)</Button>}
-  </div>
-}
-const openFontSize = (readerHref?: string): void => showSheet('حجم خط القرآن', <FontSizeSheet readerHref={readerHref} />)
-
-function Menu({ pack, p, rw }: { pack: Pack; p: number; rw: Riwaya }) {
+function Menu({ pack, p, rw, onSize }: { pack: Pack; p: number; rw: Riwaya; onSize: () => void }) {
   const { reciter } = useStore(player), [s, v] = firstOn(pack, p), [voice, setVoice] = useVoice(rw)
   const [size] = useSetting('size', 1)
   const [hifz, setHifz] = useSetting('hifz', false), [calm, setCalm] = useSetting('calm', false), [spread, setSpread] = useSetting('spread', false)
   const choose = <Row icon={BookOpenText} title="الرواية" value={rw.name} onClick={() => pickRiwaya(rw.id, toHafs(pack, [s, v]))} />
   const modes = <Group className="mt-3 bg-secondary/60!">
-    <Row icon={Type} title="حجم خط القرآن" value={`${ar(Math.round(size * 100))}٪`} onClick={() => openFontSize(rw.id === 'hafs' ? `s-${s}-${v}` : undefined)} />
+    <Row icon={Type} title="حجم خط القرآن" value={`${ar(Math.round(size * 100))}٪`} onClick={onSize} />
     <Row icon={hifz ? EyeOff : Eye} title="إخفاء الآيات للتسميع" sub="تُكشف الآية عند الضغط عليها" end={<Switch label="إخفاء الآيات للتسميع" checked={hifz} onChange={setHifz} />} />
     <Row icon={Maximize2} title="وضع القراءة الهادئة" sub="اضغط موضعًا فارغًا لإخفاء الأشرطة" end={<Switch label="وضع القراءة الهادئة" checked={calm} onChange={setCalm} />} />
     <Row icon={Columns2} title="صفحتان متقابلتان" sub="على الشاشات العريضة فقط" end={<Switch label="صفحتان متقابلتان" checked={spread} onChange={setSpread} />} />
@@ -233,8 +228,8 @@ export function Mushaf({ page, ayah, spot }: { page?: number; ayah?: Ref; spot?:
 }
 function Book({ rw, pack, start, ayah }: { rw: Riwaya; pack: Pack; start: number; ayah?: Ref }) {
   const [p, turn] = useState(start), [sel, select] = useState<Ref | null>(ayah ?? null), [panel, show] = useState(false), [top, up] = useState(false), [tafsir, setTafsir] = useState(false)
-  const [hifz] = useSetting('hifz', false), [calm] = useSetting('calm', false), [spread] = useSetting('spread', false), [size] = useSetting('size', 1)
-  const [barsOff, setBarsOff] = useState(false), [peeked, setPeeked] = useState<Set<string>>(() => new Set())
+  const [hifz] = useSetting('hifz', false), [calm] = useSetting('calm', false), [spread] = useSetting('spread', false), [size, setSize] = useSetting('size', 1)
+  const [barsOff, setBarsOff] = useState(false), [sizing, setSizing] = useState(false), [peeked, setPeeked] = useState<Set<string>>(() => new Set())
   const box = useRef<HTMLDivElement>(null), cur = useRef(start), panelRef = useRef<HTMLElement | null>(null), opener = useRef<HTMLElement | null>(null)
   const dirty = useRef<{ p: number; s: number; v: number } | null>(null)
   const marks = useTable('marks'), marked = useMarked(marks, rw.id), play = useStore(player), t = play.track, mine = play.guest === (rw.id === 'hafs' ? '' : rw.id), now: Ref | null = t && mine && !t.basmala && !t.w && !t.whole ? [t.s, t.v] : null
@@ -263,13 +258,14 @@ function Book({ rw, pack, start, ayah }: { rw: Riwaya; pack: Pack; start: number
   // نقلب الصفحة مع القارئ إن كان المستخدم واقفًا على الصفحة التي تُتلى
   const heard = useRef(0), key = now ? `${now[0]}:${now[1]}` : ''
   useEffect(() => { if (!now || !play.key.startsWith('p')) { heard.current = 0; return } const n = holds(pack, cur.current, ...now) ? cur.current : pageOf(pack, ...now); if (heard.current && n !== heard.current && cur.current === heard.current) to(n, true); heard.current = n }, [key, play.key])
-  useEffect(() => { const f = (e: KeyboardEvent): void => { if (sheet.get()?.open || (e.target as Element).closest?.('input, textarea')) return; if (e.key === 'ArrowLeft') to(cur.current + (isSpread ? 2 : 1), true); else if (e.key === 'ArrowRight') to(cur.current - (isSpread ? 2 : 1), true); else if (e.key === 'Escape') closePanel() }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [to, isSpread, closePanel])
+  useEffect(() => { const f = (e: KeyboardEvent): void => { if (sheet.get()?.open || (e.target as Element).closest?.('input, textarea')) return; if (e.key === 'ArrowLeft') to(cur.current + (isSpread ? 2 : 1), true); else if (e.key === 'ArrowRight') to(cur.current - (isSpread ? 2 : 1), true); else if (e.key === 'Escape') { closePanel(); setSizing(false) } }; addEventListener('keydown', f); return () => removeEventListener('keydown', f) }, [to, isSpread, closePanel])
   const scroll = (): void => { const el = box.current; if (!el?.clientWidth) return; const n = Math.round(Math.abs(el.scrollLeft) / el.clientWidth) + 1; if (n !== cur.current) { cur.current = n; turn(n); show(false); select(null) } }
   const press = (e: MouseEvent | React.KeyboardEvent, byKey = false): void => {
     const r = (e.target as Element).closest<HTMLElement>('.run')
-    if (!r) { if (panel) { show(false); select(null) } else if (calm) setBarsOff(b => !b); return }
+    if (!r) { if (sizing) setSizing(false); else if (panel) { show(false); select(null) } else if (calm) setBarsOff(b => !b); return }
     const a: Ref = [+r.dataset.s!, +r.dataset.v!], ak = `${a[0]}:${a[1]}`
     if (hifz && !peeked.has(ak)) { setPeeked(prev => new Set(prev).add(ak)); return }
+    setSizing(false)
     if (panel && same(sel, ...a)) { closePanel(); return }
     opener.current = byKey ? r : null
     up(r.getBoundingClientRect().bottom > innerHeight * .5); select(a); show(true)
@@ -285,9 +281,10 @@ function Book({ rw, pack, start, ayah }: { rw: Riwaya; pack: Pack; start: number
   const allRevealed = hifz && pack.pages[p - 1].l.every(l => l[0] !== 't' || l[1].every(([s, v]) => peeked.has(`${s}:${v}`)))
   return <div className={cn('mushaf page', calm && 'calm', barsOff && calm && 'bars-hidden', isSpread && 'spread')}><h1 className="sr-only">المصحف</h1>
     <header className="mushaf-bar"><LinkButton look="plain" size="icon" icon={ArrowRight} aria-label="الرئيسية" href="#home" />
-      <Button look="plain" size="sm" className="min-w-0 px-2! font-semibold text-foreground!" aria-label="خيارات المصحف" onClick={() => showSheet('المصحف', <Menu rw={rw} pack={pack} p={cur.current} />)}><span className="truncate">{title}</span><ChevronDown className="size-4.5 shrink-0" aria-hidden /></Button>
+      <Button look="plain" size="sm" className="min-w-0 px-2! font-semibold text-foreground!" aria-label="خيارات المصحف" onClick={() => showSheet('المصحف', <Menu rw={rw} pack={pack} p={cur.current} onSize={() => { closeSheet(); show(false); setSizing(true) }} />)}><span className="truncate">{title}</span><ChevronDown className="size-4.5 shrink-0" aria-hidden /></Button>
       {hifz && <Button look="plain" size="sm" icon={allRevealed ? EyeOff : Eye} aria-label={allRevealed ? 'أخفِ الصفحة' : 'أظهر الصفحة'} onClick={revealPage} />}
-      {rw.id === 'hafs' ? <LinkButton size="sm" className="ms-auto" href={`#s-${sel?.[0] ?? fs}-${sel?.[1] ?? fv}`}>إعراب</LinkButton> : <Button size="sm" className="ms-auto" aria-label={`الرواية ${rw.name}، غيّرها`} onClick={() => pickRiwaya(rw.id, toHafs(pack, sel ?? firstOn(pack, cur.current)))}>{rw.short}</Button>}<Button look="plain" size="icon" icon={Type} aria-label="حجم خط القرآن" onClick={() => openFontSize(rw.id === 'hafs' ? `s-${sel?.[0] ?? fs}-${sel?.[1] ?? fv}` : undefined)} /><LinkButton look="plain" size="icon" icon={Search} aria-label="ابحث عن آية" href="#index" /><Button look="plain" size="icon" icon={BookMarked} aria-label="العلامات" onClick={() => showSheet('العلامات', <MarkList r={rw.id} pack={pack} p={cur.current} open={open} />)} /></header>
+      {rw.id === 'hafs' ? <LinkButton size="sm" className="ms-auto" href={`#s-${sel?.[0] ?? fs}-${sel?.[1] ?? fv}`}>إعراب</LinkButton> : <Button size="sm" className="ms-auto" aria-label={`الرواية ${rw.name}، غيّرها`} onClick={() => pickRiwaya(rw.id, toHafs(pack, sel ?? firstOn(pack, cur.current)))}>{rw.short}</Button>}<Button look="plain" size="icon" icon={Type} aria-label="حجم خط القرآن" aria-pressed={sizing} className={sizing ? 'text-gold!' : ''} onClick={() => { show(false); setSizing(s => !s) }} /><LinkButton look="plain" size="icon" icon={Search} aria-label="ابحث عن آية" href="#index" /><Button look="plain" size="icon" icon={BookMarked} aria-label="العلامات" onClick={() => showSheet('العلامات', <MarkList r={rw.id} pack={pack} p={cur.current} open={open} />)} /></header>
+    {sizing && <SizeBar size={size} setSize={setSize} onClose={() => setSizing(false)} />}
     <div ref={box} className="leaves" onScroll={scroll} onClick={e => press(e, false)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(e, true) } }}>{Array.from({ length: LAST }, (_, i) => {
       const pn = i + 1, active = pn === p
       return <section key={i} aria-hidden={!active} inert={!active || undefined}>{Math.abs(pn - p) < 2 && (isSpread && active && pn < LAST ? <div className="spread-pair"><LeafView r={rw.id} p={pn} glyphs={pack} sel={sel} now={now} marked={marked} hifz={hifz} peeked={peeked} size={size} /><LeafView r={rw.id} p={pn + 1} glyphs={pack} sel={sel} now={now} marked={marked} hifz={hifz} peeked={peeked} size={size} /></div> : <LeafView r={rw.id} p={pn} glyphs={pack} sel={sel} now={now} marked={marked} hifz={hifz} peeked={peeked} size={size} />)}</section>
