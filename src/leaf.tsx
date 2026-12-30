@@ -48,12 +48,13 @@ const LeafView = memo(function LeafView({ p, r, glyphs, sel, now, marked, hifz, 
     const el = box.current; if (!el || !lines) return
     const fit = (): void => {
       const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return
-      const base = Math.min(w / (p < 3 ? 14.2 : 16.5), h / (Math.max(lines.length, 15) * 1.5) * (matchMedia('(min-width: 64rem)').matches ? 1 : 1.25))
-      const em = base * size
+      const maxW = w / (p < 3 ? 14.2 : 16.5)
+      const base = Math.min(maxW, h / (Math.max(lines.length, 15) * 1.5) * (matchMedia('(min-width: 64rem)').matches ? 1 : 1.25))
+      const em = Math.min(base * size, maxW)
       el.style.fontSize = `${em}px`
       const row = el.querySelector('.ml:has(.fit)')?.clientHeight; if (row) el.style.setProperty('--row', `${row}px`) // التظليل بارتفاع السطر تمامًا
       if (p < 3) return
-      const full = em * 16.1
+      const full = Math.min(em * 16.1, w)
       el.querySelectorAll<HTMLElement>('.fit').forEach(x => { x.style.transform = ''; x.style.wordSpacing = ''; const n = x.offsetWidth, gaps = (x.textContent ?? '').trim().split(/[ \u00a0]/).length - 1
         if (face === 'text' && n < full && n > full * .7 && gaps > 0) x.style.wordSpacing = `${(full - n) / gaps}px`
         else if (n > full * .93) x.style.transform = `scaleX(${full / n})` })
@@ -136,7 +137,7 @@ function CompareSheet({ hafs }: { hafs: Ref }) {
 }
 const openCompare = (hafs: Ref): void => showSheet('مقارنة الروايات', <CompareSheet hafs={hafs} />)
 
-function FontSizeSheet() {
+function FontSizeSheet({ readerHref }: { readerHref?: string }) {
   const [size, setSize] = useSetting('size', 1)
   const clamp = (n: number): number => Math.round(Math.min(1.6, Math.max(0.8, n)) * 10) / 10
   return <div className="grid gap-4 pb-2">
@@ -153,10 +154,12 @@ function FontSizeSheet() {
     <div className="rounded-2xl bg-secondary/55 px-4 py-3 text-center ring-1 ring-border/70">
       <p className="quran" lang="ar">بِسۡمِ ٱللَّهِ ٱلرَّحۡمَـٰنِ ٱلرَّحِيمِ</p>
     </div>
+    {size > 1 && <p className="px-1 text-center text-[.92rem] leading-relaxed text-muted-foreground">صفحات المصحف تحافظ على ١٥ سطرًا في عرض الشاشة حتى لا تُقصّ الكلمات. لتكبير الخط أكثر مع التفاف السطور افتح وضع القراءة.</p>}
+    {readerHref && <Button look="main" size="wide" icon={BookOpenText} onClick={() => go(readerHref)}>افتح في وضع القراءة (خط مرن)</Button>}
     {size !== 1 && <Button look="plain" size="sm" className="justify-self-center" onClick={() => setSize(1)}>إعادة الحجم الافتراضي (١٠٠٪)</Button>}
   </div>
 }
-const openFontSize = (): void => showSheet('حجم خط القرآن', <FontSizeSheet />)
+const openFontSize = (readerHref?: string): void => showSheet('حجم خط القرآن', <FontSizeSheet readerHref={readerHref} />)
 
 function Menu({ pack, p, rw }: { pack: Pack; p: number; rw: Riwaya }) {
   const { reciter } = useStore(player), [s, v] = firstOn(pack, p), [voice, setVoice] = useVoice(rw)
@@ -164,7 +167,7 @@ function Menu({ pack, p, rw }: { pack: Pack; p: number; rw: Riwaya }) {
   const [hifz, setHifz] = useSetting('hifz', false), [calm, setCalm] = useSetting('calm', false), [spread, setSpread] = useSetting('spread', false)
   const choose = <Row icon={BookOpenText} title="الرواية" value={rw.name} onClick={() => pickRiwaya(rw.id, toHafs(pack, [s, v]))} />
   const modes = <Group className="mt-3 bg-secondary/60!">
-    <Row icon={Type} title="حجم خط القرآن" value={`${ar(Math.round(size * 100))}٪`} onClick={openFontSize} />
+    <Row icon={Type} title="حجم خط القرآن" value={`${ar(Math.round(size * 100))}٪`} onClick={() => openFontSize(rw.id === 'hafs' ? `s-${s}-${v}` : undefined)} />
     <Row icon={hifz ? EyeOff : Eye} title="إخفاء الآيات للتسميع" sub="تُكشف الآية عند الضغط عليها" end={<Switch label="إخفاء الآيات للتسميع" checked={hifz} onChange={setHifz} />} />
     <Row icon={Maximize2} title="وضع القراءة الهادئة" sub="اضغط موضعًا فارغًا لإخفاء الأشرطة" end={<Switch label="وضع القراءة الهادئة" checked={calm} onChange={setCalm} />} />
     <Row icon={Columns2} title="صفحتان متقابلتان" sub="على الشاشات العريضة فقط" end={<Switch label="صفحتان متقابلتان" checked={spread} onChange={setSpread} />} />
@@ -284,7 +287,7 @@ function Book({ rw, pack, start, ayah }: { rw: Riwaya; pack: Pack; start: number
     <header className="mushaf-bar"><LinkButton look="plain" size="icon" icon={ArrowRight} aria-label="الرئيسية" href="#home" />
       <Button look="plain" size="sm" className="min-w-0 px-2! font-semibold text-foreground!" aria-label="خيارات المصحف" onClick={() => showSheet('المصحف', <Menu rw={rw} pack={pack} p={cur.current} />)}><span className="truncate">{title}</span><ChevronDown className="size-4.5 shrink-0" aria-hidden /></Button>
       {hifz && <Button look="plain" size="sm" icon={allRevealed ? EyeOff : Eye} aria-label={allRevealed ? 'أخفِ الصفحة' : 'أظهر الصفحة'} onClick={revealPage} />}
-      {rw.id === 'hafs' ? <LinkButton size="sm" className="ms-auto" href={`#s-${sel?.[0] ?? fs}-${sel?.[1] ?? fv}`}>إعراب</LinkButton> : <Button size="sm" className="ms-auto" aria-label={`الرواية ${rw.name}، غيّرها`} onClick={() => pickRiwaya(rw.id, toHafs(pack, sel ?? firstOn(pack, cur.current)))}>{rw.short}</Button>}<Button look="plain" size="icon" icon={Type} aria-label="حجم خط القرآن" onClick={openFontSize} /><LinkButton look="plain" size="icon" icon={Search} aria-label="ابحث عن آية" href="#index" /><Button look="plain" size="icon" icon={BookMarked} aria-label="العلامات" onClick={() => showSheet('العلامات', <MarkList r={rw.id} pack={pack} p={cur.current} open={open} />)} /></header>
+      {rw.id === 'hafs' ? <LinkButton size="sm" className="ms-auto" href={`#s-${sel?.[0] ?? fs}-${sel?.[1] ?? fv}`}>إعراب</LinkButton> : <Button size="sm" className="ms-auto" aria-label={`الرواية ${rw.name}، غيّرها`} onClick={() => pickRiwaya(rw.id, toHafs(pack, sel ?? firstOn(pack, cur.current)))}>{rw.short}</Button>}<Button look="plain" size="icon" icon={Type} aria-label="حجم خط القرآن" onClick={() => openFontSize(rw.id === 'hafs' ? `s-${sel?.[0] ?? fs}-${sel?.[1] ?? fv}` : undefined)} /><LinkButton look="plain" size="icon" icon={Search} aria-label="ابحث عن آية" href="#index" /><Button look="plain" size="icon" icon={BookMarked} aria-label="العلامات" onClick={() => showSheet('العلامات', <MarkList r={rw.id} pack={pack} p={cur.current} open={open} />)} /></header>
     <div ref={box} className="leaves" onScroll={scroll} onClick={e => press(e, false)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(e, true) } }}>{Array.from({ length: LAST }, (_, i) => {
       const pn = i + 1, active = pn === p
       return <section key={i} aria-hidden={!active} inert={!active || undefined}>{Math.abs(pn - p) < 2 && (isSpread && active && pn < LAST ? <div className="spread-pair"><LeafView r={rw.id} p={pn} glyphs={pack} sel={sel} now={now} marked={marked} hifz={hifz} peeked={peeked} size={size} /><LeafView r={rw.id} p={pn + 1} glyphs={pack} sel={sel} now={now} marked={marked} hifz={hifz} peeked={peeked} size={size} /></div> : <LeafView r={rw.id} p={pn} glyphs={pack} sel={sel} now={now} marked={marked} hifz={hifz} peeked={peeked} size={size} />)}</section>
