@@ -9,7 +9,7 @@ import { item, check, mark, choices } from '../src/exam.ts'
 import { build, roleName, strip, fromLesson, JUZ_BOUNDS, pickInScope } from '../src/quiz.ts'
 import { findRef, normRoot, formatRoot, highlightParts } from '../src/search.ts'
 import { count, parseHash } from '../src/ui.ts'
-import { findCutTrack, verseTracks, wordTracks, wordAt } from '../src/audio.ts'
+import { findCutTrack, RECITERS, verseTracks, wordTracks, wordAt } from '../src/audio.ts'
 import { mergeFlow } from '../src/pages.ts'
 import { openDb, put, all, del, exportAll, importAll, grade, dropReviewPrefix, reviewStats } from '../src/db.ts'
 
@@ -143,6 +143,8 @@ test('audio: verseTracks, wordTracks, wordAt, findCutTrack overshoot recovery', 
   assert.equal(findCutTrack(cuts, 7500), 2)
   assert.equal(findCutTrack(cuts, 20000), 3)
   assert.equal(findCutTrack(cuts, -10), -1)
+  const wadee = RECITERS.find(x => x.id === 1002)
+  assert.deepEqual(wadee, { id: 1002, name: 'وديع اليمني', base: 'https://cdn.mp3quran.net/audio/wadee-yamani/r1/', plain: true, read: 219 })
 })
 
 test('db: exportAll, importAll validation, grade, dropReviewPrefix, reviewStats', async () => {
