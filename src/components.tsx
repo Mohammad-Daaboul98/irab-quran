@@ -1,9 +1,9 @@
 import { Drawer } from '@base-ui/react/drawer'
 import { Switch as Toggle } from '@base-ui/react/switch'
-import { Check, ChevronLeft, ChevronRight, ChevronsUpDown, CircleStop, Search, Volume2, X, type LucideIcon } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, ChevronsUpDown, CircleStop, Minus, Plus, RotateCcw, Search, Volume2, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react'
 import { player, RECITERS, setReciter, stop } from './audio.ts'
-import { plain } from './data.ts'
+import { ar, plain } from './data.ts'
 import logoUrl from './logo.svg?inline'
 import { back, closeSheet, cn, route, sheet, showSheet, toasts, type Store } from './ui.ts'
 
@@ -137,4 +137,16 @@ export function SheetHost() {
 export function ToastHost() {
   const t = useStore(toasts)
   return <div id="toast" role="status" className={cn('toast', t && 'on')}>{t && <div className="glass-thick flex items-center gap-3 rounded-3xl px-5 py-3 font-semibold"><span>{t.text}</span>{t.act && <Button look="main" size="sm" onClick={t.act.run}>{t.act.label}</Button>}{t.act && <button type="button" aria-label="لاحقًا" className="-me-2 grid size-10 place-items-center" onClick={() => toasts.set(null)}><X className="size-5" aria-hidden /></button>}</div>}</div>
+}
+/** شريط عائم حي لتغيير حجم خط القرآن ومشاهدة الصفحة تتغير فورًا */
+export function SizeBar({ size, setSize, fixed, onClose }: { size: number; setSize: (n: number) => void; fixed?: boolean; onClose: () => void }) {
+  const clamp = (n: number): number => Math.round(Math.min(2, Math.max(0.8, n)) * 10) / 10
+  return <div className={cn('size-bar glass-thick', fixed && 'fixed-bar')} role="region" aria-label="حجم خط القرآن">
+    <Button look="soft" size="icon" className="size-9!" icon={Minus} aria-label="تصغير خط القرآن" disabled={size <= 0.8} onClick={() => setSize(clamp(size - 0.1))} />
+    <input type="range" min=".8" max="2" step=".1" value={size} aria-label="حجم خط القرآن" onChange={e => setSize(clamp(+e.target.value))} className="size-range min-w-0 flex-1" />
+    <Button look="soft" size="icon" className="size-9!" icon={Plus} aria-label="تكبير خط القرآن" disabled={size >= 2} onClick={() => setSize(clamp(size + 0.1))} />
+    <span className="min-w-11 text-center text-[.86rem] font-semibold">{ar(Math.round(size * 100))}٪</span>
+    {size !== 1 && <Button look="plain" size="icon" className="size-8!" icon={RotateCcw} aria-label="إعادة الحجم الافتراضي" onClick={() => setSize(1)} />}
+    <Button look="plain" size="icon" className="size-8!" icon={X} aria-label="إغلاق شريط حجم الخط" onClick={onClose} />
+  </div>
 }

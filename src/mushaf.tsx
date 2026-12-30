@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { AudioLines, Bookmark, BookOpenText, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Copy, Download, Link2, ListOrdered, Mic, Minus, Palette, Play, Plus, Search, SquarePen, StickyNote, Type, X } from 'lucide-react'
 import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { canSave, isSaved, player, playFrom, playVerse, playWord, playWords, saveSura, stop } from './audio.ts'
-import { Button, Group, Listen, Page, pickReciter, Row, SearchBox, Switch, useStore, ask, Heading } from './components.tsx'
+import { Button, Group, Listen, Page, pickReciter, Row, SearchBox, SizeBar, Switch, useStore, ask, Heading } from './components.tsx'
 import { listenIrab } from './listen.tsx'
 import { ar, COUNTS, plain, SURAS, type Seg, type Sura, type Word } from './data.ts'
 import { uid } from './db.ts'
@@ -335,8 +335,8 @@ function IrabRow({ sura, s, v }: { sura?: Sura; s: number; v: number }) {
 export function Reader({ s, at }: { s: number; at: number }) {
   const { data: sura, error } = useSura(s), marks = useTable('marks'), notes = useTable('notes'), [colour, paint] = useSetting('colour', true), [arcs, setArcs] = useSetting('arcs', false), { reciter } = useStore(player)
   const [whole, fill] = useState(false), [now, setNow] = useState(at || 1), [caseFilter, setCaseFilter] = useState(''), box = useRef<HTMLDivElement>(null)
-  const [size, setSize] = useSetting('size', 1)
-  const clampSize = (n: number): number => Math.round(Math.min(1.6, Math.max(0.8, n)) * 10) / 10
+  const [size, setSize] = useSetting('size', 1), [sizing, setSizing] = useState(false)
+  const clampSize = (n: number): number => Math.round(Math.min(2, Math.max(0.8, n)) * 10) / 10
   const marked = new Set(marks.map(m => m.id)), noted = new Map<string, number>()
   for (const n of notes) noted.set(n.ref, (noted.get(n.ref) ?? 0) + 1)
   useEffect(() => { if (!colour && caseFilter) setCaseFilter('') }, [colour, caseFilter])
@@ -357,15 +357,17 @@ export function Reader({ s, at }: { s: number; at: number }) {
   }, [whole, s, at])
   if (error) throw error
   return <Page title={`سورة ${SURAS[s - 1]}`} up="mushaf" hero ready={!!sura} actions={<>
+    <Button look="glass" size="icon" icon={Type} aria-label="حجم خط القرآن" aria-pressed={sizing} className={sizing ? 'text-gold!' : ''} onClick={() => setSizing(x => !x)} />
     <Button look="glass" size="sm" className="h-12" aria-label="اذهب إلى آية" onClick={() => showSheet('اذهب إلى آية', <JumpGrid s={s} at={now} />)}>آية {ar(now)}<ChevronDown className="size-4.5" aria-hidden /></Button></>}>
     <ReadProgress />
+    {sizing && <SizeBar fixed size={size} setSize={setSize} onClose={() => setSizing(false)} />}
     <header className="night lines relative -mt-16 rounded-[2rem] px-5 pt-20 pb-6 text-center">
       <div className="mb-1 flex justify-center"><span className="glass rounded-full px-3.5 py-0.5 text-[.82rem] font-semibold text-gold">سورة رقم {ar(s)}</span></div>
       <h1 className="text-[2.35rem] leading-tight font-semibold">سورة {SURAS[s - 1]}</h1><p className="mt-1 text-muted-foreground">{verses(COUNTS[s - 1])}، اضغط أي كلمة لترى إعرابها</p>
       {s !== 1 && s !== 9 && <div className="basmala-orn"><p className="quran-face text-[1.95rem] leading-[1.9]">{BASMALA}</p></div>}
       <div className="mt-4 flex flex-wrap justify-center gap-2.5"><Listen look="main" label="اسمع السورة" icon={Play} id={`s${s}:1`} act={() => playFrom(s, 1)} /><Button look="glass" icon={Mic} aria-label="القارئ" onClick={pickReciter}><span className="max-w-[11rem] truncate">{reciter.name.split('،')[0]}</span></Button></div>
     </header>
-    <Group className="mt-4"><Row icon={BookOpenText} title="صفحة المصحف" sub={`من الآية ${ar(now)}`} href={`#a-${s}-${now}`} /><IrabRow sura={sura} s={s} v={now} /><Row icon={Type} title="حجم خط القرآن" end={<div className="flex items-center gap-1.5" role="group" aria-label="تغيير حجم خط القرآن"><button type="button" aria-label="تصغير خط القرآن" disabled={size <= 0.8} onClick={() => setSize(clampSize(size - 0.1))} className="press grid size-9 place-items-center rounded-full bg-secondary disabled:opacity-40"><Minus className="size-4" aria-hidden /></button><span className="min-w-11 text-center text-[.92rem] font-semibold">{ar(Math.round(size * 100))}٪</span><button type="button" aria-label="تكبير خط القرآن" disabled={size >= 1.6} onClick={() => setSize(clampSize(size + 0.1))} className="press grid size-9 place-items-center rounded-full bg-secondary disabled:opacity-40"><Plus className="size-4" aria-hidden /></button></div>} /><Row icon={Palette} title="لوّن حالات الإعراب" end={<Switch label="لوّن حالات الإعراب" checked={colour} onChange={paint} />} /><Row icon={Link2} title="أظهر روابط الإعراب" sub="اضغط أي كلمة لرؤية ارتباطها داخل الآية" end={<Switch label="أظهر روابط الإعراب" checked={arcs} onChange={setArcs} />} /><SaveSura s={s} /></Group>
+    <Group className="mt-4"><Row icon={BookOpenText} title="صفحة المصحف" sub={`من الآية ${ar(now)}`} href={`#a-${s}-${now}`} /><IrabRow sura={sura} s={s} v={now} /><Row icon={Type} title="حجم خط القرآن" end={<div className="flex items-center gap-1.5" role="group" aria-label="تغيير حجم خط القرآن"><button type="button" aria-label="تصغير خط القرآن" disabled={size <= 0.8} onClick={() => setSize(clampSize(size - 0.1))} className="press grid size-9 place-items-center rounded-full bg-secondary disabled:opacity-40"><Minus className="size-4" aria-hidden /></button><span className="min-w-11 text-center text-[.92rem] font-semibold">{ar(Math.round(size * 100))}٪</span><button type="button" aria-label="تكبير خط القرآن" disabled={size >= 2} onClick={() => setSize(clampSize(size + 0.1))} className="press grid size-9 place-items-center rounded-full bg-secondary disabled:opacity-40"><Plus className="size-4" aria-hidden /></button></div>} /><Row icon={Palette} title="لوّن حالات الإعراب" end={<Switch label="لوّن حالات الإعراب" checked={colour} onChange={paint} />} /><Row icon={Link2} title="أظهر روابط الإعراب" sub="اضغط أي كلمة لرؤية ارتباطها داخل الآية" end={<Switch label="أظهر روابط الإعراب" checked={arcs} onChange={setArcs} />} /><SaveSura s={s} /></Group>
     {colour && <div className="mt-5 flex flex-wrap items-center justify-between gap-2 px-1"><Legend active={caseFilter} onPick={k => setCaseFilter(c => (c === k ? '' : k))} />{caseFilter && <button type="button" className="press rounded-full bg-secondary px-3 py-1 text-[.82rem] font-semibold text-foreground" onClick={() => setCaseFilter('')}>إظهار الكل</button>}</div>}
     <div ref={box} className={cn('reader card mt-4 rounded-[2rem] bg-card px-4', !colour && 'plainink', colour && caseFilter && `filter-${caseFilter}`)} data-s={s}>{sura?.slice(0, whole ? undefined : Math.max(at + 8, 16)).map((w, i) => <VerseCard key={i} words={w} s={s} v={i + 1} marked={marked.has(`${s}:${i + 1}`)} notes={noted.get(`${s}:${i + 1}`) ?? 0} arcsMode={arcs} />)}</div>
     <Heading className="sr-only">التنقل بين السور</Heading>
